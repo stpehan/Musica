@@ -80,6 +80,15 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     defaultEnabled: false,
   },
   {
+    id: 'key-signatures',
+    module: 'notation',
+    category: 'notation',
+    level: 'intermediate',
+    label: 'Key Signatures & Scales',
+    description: 'Identify major key signatures (C, G, D, A, F, Bb, Eb) & play scales',
+    defaultEnabled: false,
+  },
+  {
     id: 'basic-durations',
     module: 'rhythm',
     category: 'rhythm',
@@ -149,8 +158,8 @@ export const TOPIC_PRESETS: readonly TopicPreset[] = [
   {
     id: 'harmony-focus',
     label: 'Chords & Keys',
-    description: 'Triads, Roman numeral progressions & ear training',
-    subTopicIds: ['root-triads', 'common-progressions', 'ear-intervals'],
+    description: 'Key signatures, triads, Roman numeral progressions & ear training',
+    subTopicIds: ['key-signatures', 'root-triads', 'common-progressions', 'ear-intervals'],
   },
   {
     id: 'all-topics',
@@ -1001,6 +1010,173 @@ function createProgressionCards(): CardDefinition[] {
   return cards;
 }
 
+interface KeySignatureSpec {
+  key: string;
+  label: string;
+  accidentalsSummary: string;
+  scaleNotes: string[];
+  includePlayScale: boolean;
+  trick: string;
+}
+
+const BEGINNER_KEY_SIGNATURES: readonly KeySignatureSpec[] = [
+  {
+    key: 'C',
+    label: 'C Major',
+    accidentalsSummary: 'No sharps or flats (all natural keys)',
+    scaleNotes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
+    includePlayScale: true,
+    trick: 'C Major has 0 sharps and 0 flats — it uses only the white keys on the piano.',
+  },
+  {
+    key: 'G',
+    label: 'G Major',
+    accidentalsSummary: '1 sharp (F#)',
+    scaleNotes: ['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'],
+    includePlayScale: true,
+    trick: 'Last-sharp trick: 1 sharp is F# — go up 1 half step from F# to land on G Major.',
+  },
+  {
+    key: 'D',
+    label: 'D Major',
+    accidentalsSummary: '2 sharps (F#, C#)',
+    scaleNotes: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
+    includePlayScale: true,
+    trick: 'Last-sharp trick: the last sharp is C# — go up 1 half step from C# to land on D Major.',
+  },
+  {
+    key: 'A',
+    label: 'A Major',
+    accidentalsSummary: '3 sharps (F#, C#, G#)',
+    scaleNotes: ['A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G#5', 'A5'],
+    includePlayScale: false,
+    trick: 'Last-sharp trick: the 3rd (last) sharp is G# — go up 1 half step from G# to land on A Major.',
+  },
+  {
+    key: 'F',
+    label: 'F Major',
+    accidentalsSummary: '1 flat (Bb)',
+    scaleNotes: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5', 'E5', 'F5'],
+    includePlayScale: true,
+    trick: '1 flat (Bb) is always F Major — the one flat key to memorize directly.',
+  },
+  {
+    key: 'Bb',
+    label: 'Bb Major',
+    accidentalsSummary: '2 flats (Bb, Eb)',
+    scaleNotes: ['Bb3', 'C4', 'D4', 'Eb4', 'F4', 'G4', 'A4', 'Bb4'],
+    includePlayScale: true,
+    trick: 'Second-to-last flat trick: with flats Bb and Eb, the second-to-last flat is Bb → Bb Major!',
+  },
+  {
+    key: 'Eb',
+    label: 'Eb Major',
+    accidentalsSummary: '3 flats (Bb, Eb, Ab)',
+    scaleNotes: ['Eb4', 'F4', 'G4', 'Ab4', 'Bb4', 'C5', 'D5', 'Eb5'],
+    includePlayScale: false,
+    trick: 'Second-to-last flat trick: with flats Bb, Eb, and Ab, the second-to-last flat is Eb → Eb Major!',
+  },
+];
+
+function createKeySignatureCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  const sharpChoices = ['C Major', 'G Major', 'D Major', 'A Major'];
+  const flatChoices = ['C Major', 'F Major', 'Bb Major', 'Eb Major'];
+  const accidentalChoicesPool = [
+    '1 sharp (F#)',
+    '2 sharps (F#, C#)',
+    '3 sharps (F#, C#, G#)',
+    '1 flat (Bb)',
+    '2 flats (Bb, Eb)',
+    '3 flats (Bb, Eb, Ab)',
+  ];
+
+  for (const spec of BEGINNER_KEY_SIGNATURES) {
+    const conceptId = `key-${spec.key}`;
+    const isFlatKey = spec.key === 'F' || spec.key.includes('b');
+
+    // Modality 1: Identify Key Signature from Staff (Multiple Choice)
+    cards.push({
+      id: `keysig-${spec.key}-identify`,
+      conceptId,
+      module: 'notation',
+      subTopic: 'key-signatures',
+      inputMode: 'multiple_choice',
+      promptData: {
+        clef: 'treble',
+        keySignature: spec.key,
+        events: [],
+        label: 'Which Major key has this key signature?',
+      },
+      expectedAnswer: {
+        canonicalText: spec.label,
+        choices: isFlatKey ? flatChoices : sharpChoices,
+      },
+      explanation: `${spec.label} (${spec.accidentalsSummary}). ${spec.trick}`,
+    });
+
+    // Modality 2: Recall which sharps/flats belong to this key (skip C Major)
+    if (spec.key !== 'C') {
+      const distractors = accidentalChoicesPool
+        .filter((c) => c !== spec.accidentalsSummary)
+        .slice(0, 3);
+      const choices = [spec.accidentalsSummary, ...distractors].sort();
+
+      cards.push({
+        id: `keysig-${spec.key}-accidentals`,
+        conceptId,
+        module: 'notation',
+        subTopic: 'key-signatures',
+        inputMode: 'multiple_choice',
+        promptData: {
+          clef: 'treble',
+          keySignature: spec.key,
+          events: [{ notes: [spec.scaleNotes[0]], duration: 'w' }],
+          label: `Which sharps or flats belong to ${spec.label}?`,
+        },
+        expectedAnswer: {
+          canonicalText: spec.accidentalsSummary,
+          choices,
+        },
+        explanation: `${spec.label} has ${spec.accidentalsSummary}. Scale: ${spec.scaleNotes.map((n) => n.replace(/\d+$/, '')).join(' – ')}.`,
+      });
+    }
+
+    // Modality 3: Play the Major Scale step-by-step on MIDI / QWERTY
+    if (spec.includePlayScale) {
+      const scaleLabels = spec.scaleNotes.map((n) => n.replace(/\d+$/, ''));
+      const midiSequence = spec.scaleNotes
+        .map((n) => Midi.toMidi(n))
+        .filter((m): m is number => m !== null)
+        .map((m) => [m]);
+
+      cards.push({
+        id: `keysig-${spec.key}-scale-play`,
+        conceptId,
+        module: 'notation',
+        subTopic: 'key-signatures',
+        inputMode: 'midi_or_qwerty',
+        promptData: {
+          clef: 'treble',
+          keySignature: spec.key,
+          events: spec.scaleNotes.map((n) => ({ notes: [n], duration: 'q' })),
+          progression: scaleLabels,
+          label: `Play the ${spec.label} scale (1 octave, any comfortable octave)`,
+        },
+        expectedAnswer: {
+          midiSequence,
+          matchMode: 'pitch_class_set',
+          canonicalText: `${spec.label} scale: ${scaleLabels.join(' – ')}`,
+        },
+        explanation: `${spec.label} follows W–W–H–W–W–W–H (${spec.accidentalsSummary}): ${scaleLabels.join(' – ')}.`,
+      });
+    }
+  }
+
+  return cards;
+}
+
 export const CURRICULUM_CARDS: readonly CardDefinition[] = [
   ...createSingleNoteCards(
     'treble',
@@ -1021,6 +1197,7 @@ export const CURRICULUM_CARDS: readonly CardDefinition[] = [
     ACCIDENTAL_MNEMONICS,
     true
   ),
+  ...createKeySignatureCards(),
   ...BASIC_RHYTHM_CARDS,
   ...DOTTED_AND_TIES_CARDS,
   ...EAR_INTERVAL_CARDS,
@@ -1055,8 +1232,20 @@ export async function playCardAudio(card: CardDefinition): Promise<void> {
     return;
   }
 
-  // Multi-chord progressions: play each chord in tempo
+  // Multi-step sequences: brisk melody for scales (1 note/step), steady chord pulse for progressions
   if (card.expectedAnswer.midiSequence && card.expectedAnswer.midiSequence.length > 0) {
+    const isSingleNoteScale = card.expectedAnswer.midiSequence.every((step) => step.length === 1);
+    if (isSingleNoteScale) {
+      pianoAudio.playRhythmEvents(
+        card.expectedAnswer.midiSequence.map((midis, idx, arr) => ({
+          midis,
+          beats: idx === arr.length - 1 ? 1.5 : 0.55,
+        })),
+        112
+      );
+      return;
+    }
+
     pianoAudio.playRhythmEvents(
       card.expectedAnswer.midiSequence.map((midis, idx, arr) => ({
         midis,

@@ -5,6 +5,7 @@ import {
   Clock,
   Compass,
   Headphones,
+  KeyRound,
   Layers,
   Music,
   Play,
@@ -22,7 +23,14 @@ export interface TheoryGuideProps {
   onReturnToSession?: () => void;
 }
 
-type LessonId = 'basics' | 'staff' | 'rhythm' | 'accidentals' | 'intervals' | 'chords';
+type LessonId =
+  | 'basics'
+  | 'staff'
+  | 'rhythm'
+  | 'accidentals'
+  | 'intervals'
+  | 'scales'
+  | 'chords';
 
 const LESSONS: ReadonlyArray<{
   id: LessonId;
@@ -35,7 +43,8 @@ const LESSONS: ReadonlyArray<{
   { id: 'rhythm', step: 3, label: 'Notes, Rests & Rhythm', icon: Clock },
   { id: 'accidentals', step: 4, label: 'Sharps & Flats', icon: Sliders },
   { id: 'intervals', step: 5, label: 'Intervals & Ear', icon: Headphones },
-  { id: 'chords', step: 6, label: 'Chords & Progressions', icon: Layers },
+  { id: 'scales', step: 6, label: 'Scales & Key Signatures', icon: KeyRound },
+  { id: 'chords', step: 7, label: 'Chords & Progressions', icon: Layers },
 ];
 
 const SINGLE_NOTE_SYMBOLS: ReadonlyArray<{
@@ -1332,13 +1341,236 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
       )}
 
       {/* ===================================================================== */}
-      {/* LESSON 6: CHORDS & ROMAN NUMERAL PROGRESSIONS                         */}
+      {/* LESSON 6: MAJOR SCALES & KEY SIGNATURES                               */}
+      {/* ===================================================================== */}
+      {lesson === 'scales' && (
+        <div className="space-y-5">
+          {/* Intro */}
+          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+            <h2 className="text-base font-bold text-zinc-50">
+              Lesson 6: Major Scales &amp; Key Signatures
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+              A <strong>Scale</strong> is a 7-note musical alphabet built on a fixed pattern of{' '}
+              <strong>Whole steps (W = 2 keys)</strong> and{' '}
+              <strong>Half steps (H = 1 key)</strong>. Every <strong>Major Scale</strong> follows
+              the exact same recipe:{' '}
+              <code className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono font-bold text-indigo-200">
+                W – W – H – W – W – W – H
+              </code>
+              . Each note in the scale gets a number from <strong>1 to 7</strong> (its{' '}
+              <em>scale degree</em>)—which is what unlocks chords and Roman numerals in Lesson 7!
+            </p>
+          </div>
+
+          {/* C Major vs G Major Scale Comparison */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-500/30 bg-zinc-900/60 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-sky-300">
+                    C Major Scale (0 Sharps, 0 Flats)
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-300">
+                    Starting on <strong>C</strong> and following <code>W–W–H–W–W–W–H</code> lands
+                    exclusively on white keys: <code>1:C · 2:D · 3:E · 4:F · 5:G · 6:A · 7:B</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void playMelody(['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'], 120)
+                  }
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  Hear C Major
+                </button>
+              </div>
+              <StaffDisplay
+                clef="treble"
+                keySignature="C"
+                events={['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'].map((n) => ({
+                  notes: [n],
+                  duration: 'q',
+                }))}
+                caption="1:C — 2:D — 3:E — 4:F — 5:G — 6:A — 7:B — (8:C)"
+              />
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-zinc-900/60 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-emerald-300">
+                    G Major Scale (Why F Becomes F#!)
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-300">
+                    Start the exact same <code>W–W–H–W–W–W–H</code> recipe on <strong>G</strong>:
+                    step 7 must be 1 half step below G, so plain <code>F</code> gets raised to{' '}
+                    <strong className="text-emerald-200">F#</strong>!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void playMelody(['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'], 120)
+                  }
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  Hear G Major
+                </button>
+              </div>
+              <StaffDisplay
+                clef="treble"
+                keySignature="G"
+                events={['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'].map((n) => ({
+                  notes: [n],
+                  duration: 'q',
+                }))}
+                caption="Notice the # on the top F line at the start — every F in this key is automatically F#!"
+              />
+            </div>
+          </div>
+
+          {/* What Is a Key Signature + 2 Fast Tricks */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <h3 className="text-sm font-bold text-sky-300">
+                Shortcut 1: Identifying Sharp Keys (#)
+              </h3>
+              <p className="text-xs leading-relaxed text-zinc-300">
+                A <strong>Key Signature</strong> collects a scale&apos;s sharps or flats right after
+                the clef so they don&apos;t have to be repeated on every note. To name any{' '}
+                <strong>sharp key</strong>: look at the <strong>last (rightmost) sharp</strong> and
+                go <strong>up 1 half step</strong>:
+              </p>
+              <ul className="space-y-1 font-mono text-xs text-zinc-200">
+                <li>
+                  • 1 sharp (<code>F#</code>) → up 1 half step ={' '}
+                  <strong className="text-sky-300">G Major</strong>
+                </li>
+                <li>
+                  • 2 sharps (<code>F#, C#</code>) → up from C# ={' '}
+                  <strong className="text-sky-300">D Major</strong>
+                </li>
+                <li>
+                  • 3 sharps (<code>F#, C#, G#</code>) → up from G# ={' '}
+                  <strong className="text-sky-300">A Major</strong>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <h3 className="text-sm font-bold text-amber-300">
+                Shortcut 2: Identifying Flat Keys (b)
+              </h3>
+              <p className="text-xs leading-relaxed text-zinc-300">
+                To name any <strong>flat key</strong> with 2 or more flats, simply read the{' '}
+                <strong>second-to-last flat</strong>! (And just memorize 1 flat ={' '}
+                <strong className="text-amber-300">F Major</strong>):
+              </p>
+              <ul className="space-y-1 font-mono text-xs text-zinc-200">
+                <li>
+                  • 1 flat (<code>Bb</code>) → memorize:{' '}
+                  <strong className="text-amber-300">F Major</strong>
+                </li>
+                <li>
+                  • 2 flats (<code>Bb, Eb</code>) → 2nd-to-last is{' '}
+                  <strong className="text-amber-300">Bb Major</strong>
+                </li>
+                <li>
+                  • 3 flats (<code>Bb, Eb, Ab</code>) → 2nd-to-last is{' '}
+                  <strong className="text-amber-300">Eb Major</strong>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* 7 Common Key Signatures Visual Gallery */}
+          <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+            <h3 className="text-sm font-bold text-zinc-100">
+              The 7 Most Common Major Key Signatures
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  key: 'C',
+                  title: 'C Major',
+                  sub: '0 sharps/flats',
+                  notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
+                },
+                {
+                  key: 'G',
+                  title: 'G Major',
+                  sub: '1♯ · F#',
+                  notes: ['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'],
+                },
+                {
+                  key: 'D',
+                  title: 'D Major',
+                  sub: '2♯ · F#, C#',
+                  notes: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
+                },
+                {
+                  key: 'A',
+                  title: 'A Major',
+                  sub: '3♯ · F#, C#, G#',
+                  notes: ['A3', 'B3', 'C#4', 'D4', 'E4', 'F#4', 'G#4', 'A4'],
+                },
+                {
+                  key: 'F',
+                  title: 'F Major',
+                  sub: '1♭ · Bb',
+                  notes: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5', 'E5', 'F5'],
+                },
+                {
+                  key: 'Bb',
+                  title: 'Bb Major',
+                  sub: '2♭ · Bb, Eb',
+                  notes: ['Bb3', 'C4', 'D4', 'Eb4', 'F4', 'G4', 'A4', 'Bb4'],
+                },
+                {
+                  key: 'Eb',
+                  title: 'Eb Major',
+                  sub: '3♭ · Bb, Eb, Ab',
+                  notes: ['Eb4', 'F4', 'G4', 'Ab4', 'Bb4', 'C5', 'D5', 'Eb5'],
+                },
+              ].map((ks) => (
+                <div
+                  key={ks.key}
+                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-zinc-100">{ks.title}</div>
+                      <div className="font-mono text-[11px] text-indigo-300">{ks.sub}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void playMelody(ks.notes, 132)}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:border-indigo-400"
+                    >
+                      <Play className="h-2.5 w-2.5 fill-current text-indigo-400" />
+                      Scale
+                    </button>
+                  </div>
+                  <StaffDisplay clef="treble" compact keySignature={ks.key} events={[]} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* LESSON 7: CHORDS & ROMAN NUMERAL PROGRESSIONS                         */}
       {/* ===================================================================== */}
       {lesson === 'chords' && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
             <h2 className="text-base font-bold text-zinc-50">
-              Lesson 6: Building Triads &amp; Reading Roman Numeral Progressions
+              Lesson 7: Building Triads &amp; Understanding Roman Numerals
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
               A <strong>Triad</strong> is a 3-note chord built by stacking every other letter on the
@@ -1414,49 +1646,174 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
             </div>
           </div>
 
-          {/* Diatonic Roman Numerals in C Major */}
-          <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-            <div>
+          {/* Crystal-Clear Explanation of What Roman Numerals Actually Mean */}
+          <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+            <div className="space-y-1.5">
               <h3 className="text-sm font-bold text-emerald-300">
-                Roman Numerals: Naming Chords by Their Job in a Key
+                What Do Roman Numerals (ii, IV, V, vi) Actually Mean?
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-300">
-                Instead of memorizing every song separately in all 12 keys, musicians number the 7
-                chords of a Major scale with Roman numerals:{' '}
-                <strong className="text-sky-300">UPPERCASE = Major (I, IV, V)</strong> and{' '}
-                <strong className="text-violet-300">lowercase = minor (ii, iii, vi)</strong>. Click
-                any chord in C Major below to hear it:
+              <p className="text-xs leading-relaxed text-zinc-300">
+                A Roman numeral tells you <strong>two things at once</strong>:
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {[
-                { numeral: 'I', chord: 'C', quality: 'Major', midis: [60, 64, 67], major: true },
-                { numeral: 'ii', chord: 'Dm', quality: 'minor', midis: [62, 65, 69], major: false },
-                { numeral: 'iii', chord: 'Em', quality: 'minor', midis: [64, 67, 71], major: false },
-                { numeral: 'IV', chord: 'F', quality: 'Major', midis: [65, 69, 72], major: true },
-                { numeral: 'V', chord: 'G', quality: 'Major', midis: [67, 71, 74], major: true },
-                { numeral: 'vi', chord: 'Am', quality: 'minor', midis: [69, 72, 76], major: false },
-                { numeral: 'vii°', chord: 'Bdim', quality: 'dim', midis: [71, 74, 77], major: false },
-              ].map((d) => (
-                <button
-                  key={d.numeral}
-                  type="button"
-                  onClick={async () => {
-                    await pianoAudio.unlock();
-                    pianoAudio.playChord(d.midis, '2n', 0.78);
-                  }}
-                  className={`flex flex-col items-center rounded-xl border p-3 transition ${
-                    d.major
-                      ? 'border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20'
-                      : 'border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20'
-                  }`}
-                >
-                  <span className="font-serif text-base font-bold text-zinc-100">{d.numeral}</span>
-                  <span className="font-mono text-xs font-semibold text-indigo-300">{d.chord}</span>
-                  <span className="text-[10px] text-zinc-400">{d.quality}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {/* Rule 1: The Number */}
+              <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                <div className="text-xs font-bold text-indigo-300">
+                  1. The Number = Which Scale Note the Chord Starts On
+                </div>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  Remember the 7 numbered notes of a Major scale from Lesson 6? In{' '}
+                  <strong>C Major</strong>, they are:
+                </p>
+                <div className="flex flex-wrap gap-1.5 font-mono text-xs">
+                  {[
+                    ['1', 'C'],
+                    ['2', 'D'],
+                    ['3', 'E'],
+                    ['4', 'F'],
+                    ['5', 'G'],
+                    ['6', 'A'],
+                    ['7', 'B'],
+                  ].map(([num, letter]) => (
+                    <span
+                      key={num}
+                      className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200"
+                    >
+                      <span className="text-indigo-400">{num}</span>={letter}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-xs text-zinc-400">
+                  So <strong>I</strong> is a chord built on note <strong>#1</strong> (C),{' '}
+                  <strong>ii</strong> is built on note <strong>#2</strong> (D),{' '}
+                  <strong>IV</strong> is built on note <strong>#4</strong> (F), and{' '}
+                  <strong>V</strong> is built on note <strong>#5</strong> (G).
+                </p>
+              </div>
+
+              {/* Rule 2: Uppercase vs Lowercase */}
+              <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                <div className="text-xs font-bold text-emerald-300">
+                  2. Uppercase vs. Lowercase = Major vs. Minor (Happens Automatically!)
+                </div>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  If you build a 3-note chord on each step using <em>only the notes in that scale</em>{' '}
+                  (e.g., only white keys in C Major), the spacing automatically makes some Major and
+                  others minor:
+                </p>
+                <ul className="space-y-1 text-xs text-zinc-300">
+                  <li>
+                    • Start on <strong>#4 (F)</strong> → <code>F – A – C</code>: F to A is{' '}
+                    <strong>4 semitones (Major 3rd)</strong> → naturally <strong>Major</strong> →{' '}
+                    <strong className="font-serif text-sky-300">IV</strong> (uppercase).
+                  </li>
+                  <li>
+                    • Start on <strong>#2 (D)</strong> → <code>D – F – A</code>: D to F is only{' '}
+                    <strong>3 semitones (Minor 3rd)</strong> → naturally <strong>minor</strong> →{' '}
+                    <strong className="font-serif text-violet-300">ii</strong> (lowercase).
+                  </li>
+                  <li>
+                    • Start on <strong>#7 (B)</strong> → <code>B – D – F</code>: two minor 3rds
+                    stacked (3 + 3) → tense <strong>diminished</strong> →{' '}
+                    <strong className="font-serif text-amber-300">vii°</strong>.
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Interactive 7-chord Diatonic Row in C Major */}
+            <div className="space-y-2">
+              <div className="text-xs text-zinc-400">
+                Because every Major scale uses the same <code>W–W–H–W–W–W–H</code> spacing, this
+                exact pattern (<strong className="text-zinc-200">I – ii – iii – IV – V – vi – vii°</strong>)
+                holds true in <strong>every Major key</strong>. Click any chord in C Major to hear it:
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {[
+                  { numeral: 'I', step: '#1', chord: 'C', quality: 'Major', midis: [60, 64, 67], major: true },
+                  { numeral: 'ii', step: '#2', chord: 'Dm', quality: 'minor', midis: [62, 65, 69], major: false },
+                  { numeral: 'iii', step: '#3', chord: 'Em', quality: 'minor', midis: [64, 67, 71], major: false },
+                  { numeral: 'IV', step: '#4', chord: 'F', quality: 'Major', midis: [65, 69, 72], major: true },
+                  { numeral: 'V', step: '#5', chord: 'G', quality: 'Major', midis: [67, 71, 74], major: true },
+                  { numeral: 'vi', step: '#6', chord: 'Am', quality: 'minor', midis: [69, 72, 76], major: false },
+                  { numeral: 'vii°', step: '#7', chord: 'Bdim', quality: 'dim', midis: [71, 74, 77], major: false },
+                ].map((d) => (
+                  <button
+                    key={d.numeral}
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playChord(d.midis, '2n', 0.78);
+                    }}
+                    className={`flex flex-col items-center rounded-xl border p-3 transition ${
+                      d.major
+                        ? 'border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20'
+                        : 'border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20'
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] text-zinc-500">{d.step}</span>
+                    <span className="font-serif text-base font-bold text-zinc-100">{d.numeral}</span>
+                    <span className="font-mono text-xs font-semibold text-indigo-300">{d.chord}</span>
+                    <span className="text-[10px] text-zinc-400">{d.quality}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Transposition Payoff: Hear ii - V - I in 3 keys */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3">
+              <div className="space-y-0.5 text-xs">
+                <div className="font-semibold text-emerald-300">
+                  3. The Payoff: One Formula Works in Every Key
+                </div>
+                <p className="text-zinc-400">
+                  Hear how <strong className="text-zinc-200">ii – V – I</strong> gives the exact
+                  same musical resolution whether you play it in C, G, or F Major:
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  {
+                    label: 'In C (Dm → G → C)',
+                    steps: [
+                      { midis: [62, 65, 69], beats: 1.2 },
+                      { midis: [67, 71, 74], beats: 1.2 },
+                      { midis: [60, 64, 67], beats: 2 },
+                    ],
+                  },
+                  {
+                    label: 'In G (Am → D → G)',
+                    steps: [
+                      { midis: [69, 72, 76], beats: 1.2 },
+                      { midis: [62, 66, 69], beats: 1.2 },
+                      { midis: [67, 71, 74], beats: 2 },
+                    ],
+                  },
+                  {
+                    label: 'In F (Gm → C → F)',
+                    steps: [
+                      { midis: [67, 70, 74], beats: 1.2 },
+                      { midis: [60, 64, 67], beats: 1.2 },
+                      { midis: [65, 69, 72], beats: 2 },
+                    ],
+                  },
+                ].map((ex) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playRhythmEvents(ex.steps, 96);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/15"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
