@@ -1,0 +1,1009 @@
+import { Midi } from 'tonal';
+import type { CardDefinition, ModuleType, RhythmEvent } from '../db/types';
+import { pianoAudio } from './audio';
+
+export interface SubTopicInfo {
+  id: string;
+  module: ModuleType;
+  label: string;
+  description: string;
+  defaultEnabled: boolean;
+}
+
+export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
+  {
+    id: 'treble-naturals',
+    module: 'notation',
+    label: 'Treble Clef Naturals',
+    description: 'C4–G5 sight-reading (Play & Name)',
+    defaultEnabled: true,
+  },
+  {
+    id: 'bass-naturals',
+    module: 'notation',
+    label: 'Bass Clef Naturals',
+    description: 'F2–C4 sight-reading (Play & Name)',
+    defaultEnabled: false,
+  },
+  {
+    id: 'accidentals',
+    module: 'notation',
+    label: 'Sharps & Flats',
+    description: 'Treble accidentals (F#, Bb, C#, Eb, G#)',
+    defaultEnabled: false,
+  },
+  {
+    id: 'basic-durations',
+    module: 'rhythm',
+    label: 'Note Values & Rests',
+    description: 'Whole, Half, Quarter, Eighth notes & rests',
+    defaultEnabled: true,
+  },
+  {
+    id: 'dotted-and-ties',
+    module: 'rhythm',
+    label: 'Dotted Notes & Ties',
+    description: 'Dotted half/quarter notes, ties, and beamed eighths',
+    defaultEnabled: false,
+  },
+  {
+    id: 'ear-intervals',
+    module: 'chords',
+    label: 'Ear Training: Intervals',
+    description: 'Audio-first recognition of 3rds, 4ths, 5ths & Octaves',
+    defaultEnabled: true,
+  },
+  {
+    id: 'root-triads',
+    module: 'chords',
+    label: 'Major & Minor Triads',
+    description: 'Play, name & hear root-position chords (C, F, G, D, Am, Dm, Em, Cm)',
+    defaultEnabled: false,
+  },
+  {
+    id: 'common-progressions',
+    module: 'progressions',
+    label: 'Chord Progressions',
+    description: 'Roman numeral analysis & playing ii–V–I, I–V–vi–IV, I–IV–V',
+    defaultEnabled: false,
+  },
+] as const;
+
+const TREBLE_MNEMONICS: Record<string, string> = {
+  C4: 'Middle C sits on the first ledger line just below the treble staff.',
+  D4: 'D4 hangs directly underneath the bottom line (E4) of the treble staff.',
+  E4: 'E4 is on the 1st (bottom) line of the treble staff — "Every Good Boy Does Fine".',
+  F4: 'F4 sits in the 1st space of the treble staff — spells "F-A-C-E".',
+  G4: 'G4 is on the 2nd line — the treble clef (G clef) curls right around this line.',
+  A4: 'A4 sits in the 2nd space of the treble staff — "F-A-C-E" (440 Hz tuning reference).',
+  B4: 'B4 is on the 3rd (middle) line of the treble staff — "Every Good Boy Does Fine".',
+  C5: 'C5 sits in the 3rd space of the treble staff — "F-A-C-E" (one octave above Middle C).',
+  D5: 'D5 is on the 4th line of the treble staff — "Every Good Boy Does Fine".',
+  E5: 'E5 sits in the 4th (top) space of the treble staff — "F-A-C-E".',
+  F5: 'F5 is on the 5th (top) line of the treble staff — "Every Good Boy Does Fine".',
+  G5: 'G5 rests directly on top of the 5th line of the treble staff.',
+};
+
+const BASS_MNEMONICS: Record<string, string> = {
+  F2: 'F2 sits just below the bottom line (G2) of the bass staff.',
+  G2: 'G2 is on the 1st (bottom) line of the bass staff — "Good Boys Do Fine Always".',
+  A2: 'A2 sits in the 1st space of the bass staff — "All Cows Eat Grass".',
+  B2: 'B2 is on the 2nd line of the bass staff — "Good Boys Do Fine Always".',
+  C3: 'C3 sits in the 2nd space of the bass staff — "All Cows Eat Grass" (one octave below Middle C).',
+  D3: 'D3 is on the 3rd (middle) line of the bass staff — "Good Boys Do Fine Always".',
+  E3: 'E3 sits in the 3rd space of the bass staff — "All Cows Eat Grass".',
+  F3: 'F3 is on the 4th line — the two dots of the bass clef (F clef) frame this line.',
+  G3: 'G3 sits in the 4th (top) space of the bass staff — "All Cows Eat Grass".',
+  A3: 'A3 is on the 5th (top) line of the bass staff — "Good Boys Do Fine Always".',
+  B3: 'B3 sits directly above the top line of the bass staff.',
+  C4: 'Middle C sits on the first ledger line just above the bass staff.',
+};
+
+function createSingleNoteCards(
+  clef: 'treble' | 'bass',
+  subTopic: string,
+  notes: string[],
+  mnemonics: Record<string, string>,
+  strictEnharmonic = false
+): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const note of notes) {
+    const midi = Midi.toMidi(note);
+    if (midi === null) continue;
+    const pitchLetter = note.replace(/\d+$/, '');
+    const conceptId = `note-${clef}-${note}`;
+    const explanation =
+      mnemonics[note] ?? `${note} (MIDI #${midi}) on the ${clef} clef staff.`;
+
+    // Modality 1: Play It (MIDI / QWERTY)
+    cards.push({
+      id: `${subTopic}-${note}-play`,
+      conceptId,
+      module: 'notation',
+      subTopic,
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef,
+        events: [{ notes: [note], duration: 'w' }],
+        label: `Play this ${clef} clef note on your keyboard`,
+      },
+      expectedAnswer: {
+        midiNotes: [midi],
+        matchMode: 'exact_midi',
+        canonicalText: note,
+      },
+      explanation,
+    });
+
+    // Modality 2: Name It (Text)
+    cards.push({
+      id: `${subTopic}-${note}-name`,
+      conceptId,
+      module: 'notation',
+      subTopic,
+      inputMode: 'text',
+      promptData: {
+        clef,
+        events: [{ notes: [note], duration: 'q' }],
+        label: `Name this ${clef} clef note (e.g., C or C4)`,
+      },
+      expectedAnswer: {
+        midiNotes: [midi],
+        canonicalText: pitchLetter,
+        textAliases: [note],
+        strictEnharmonic,
+      },
+      explanation,
+    });
+  }
+
+  return cards;
+}
+
+const ACCIDENTAL_MNEMONICS: Record<string, string> = {
+  'F#4': 'F#4 sits in the 1st space with a sharp (#), raising F4 by one semitone to the black key above F4.',
+  'Bb4': 'Bb4 sits on the 3rd (middle) line with a flat (b), lowering B4 by one semitone.',
+  'C#4': 'C#4 sits on the Middle C ledger line with a sharp (#), one semitone above C4.',
+  'Eb4': 'Eb4 sits on the 1st (bottom) line with a flat (b), lowering E4 by one semitone.',
+  'G#4': 'G#4 sits on the 2nd (G-clef) line with a sharp (#), one semitone above G4.',
+};
+
+const BASIC_RHYTHM_CARDS: CardDefinition[] = [
+  {
+    id: 'rhythm-whole-note-name',
+    conceptId: 'rhythm-whole-note',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['B4'], duration: 'w' }],
+      label: 'Identify this note value (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Whole Note (4 beats)',
+      choices: [
+        'Whole Note (4 beats)',
+        'Half Note (2 beats)',
+        'Quarter Note (1 beat)',
+        'Eighth Note (½ beat)',
+      ],
+    },
+    explanation: 'A hollow oval with no stem is a Whole Note — it lasts 4 beats in 4/4 time.',
+  },
+  {
+    id: 'rhythm-half-note-name',
+    conceptId: 'rhythm-half-note',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['B4'], duration: 'h' }],
+      label: 'Identify this note value (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Half Note (2 beats)',
+      choices: [
+        'Whole Note (4 beats)',
+        'Half Note (2 beats)',
+        'Quarter Note (1 beat)',
+        'Dotted Half Note (3 beats)',
+      ],
+    },
+    explanation: 'A hollow notehead with a stem is a Half Note — it lasts 2 beats in 4/4 time.',
+  },
+  {
+    id: 'rhythm-quarter-note-name',
+    conceptId: 'rhythm-quarter-note',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['B4'], duration: 'q' }],
+      label: 'Identify this note value (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Quarter Note (1 beat)',
+      choices: [
+        'Half Note (2 beats)',
+        'Quarter Note (1 beat)',
+        'Eighth Note (½ beat)',
+        'Sixteenth Note (¼ beat)',
+      ],
+    },
+    explanation: 'A solid notehead with a stem and no flag is a Quarter Note — 1 beat in 4/4 time.',
+  },
+  {
+    id: 'rhythm-eighth-note-name',
+    conceptId: 'rhythm-eighth-note',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['B4'], duration: '8' }],
+      label: 'Identify this note value (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Eighth Note (½ beat)',
+      choices: [
+        'Quarter Note (1 beat)',
+        'Eighth Note (½ beat)',
+        'Sixteenth Note (¼ beat)',
+        'Half Note (2 beats)',
+      ],
+    },
+    explanation: 'A solid notehead with a stem and a single flag is an Eighth Note — ½ beat in 4/4 time.',
+  },
+  {
+    id: 'rhythm-whole-rest-name',
+    conceptId: 'rhythm-whole-rest',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: [], duration: 'wr' }],
+      label: 'Identify this rest symbol (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Whole Rest (4 beats)',
+      choices: [
+        'Whole Rest (4 beats)',
+        'Half Rest (2 beats)',
+        'Quarter Rest (1 beat)',
+        'Eighth Rest (½ beat)',
+      ],
+    },
+    explanation: 'A Whole Rest hangs DOWN from the 4th line (like a "hole" in the ground) — 4 beats of silence.',
+  },
+  {
+    id: 'rhythm-half-rest-name',
+    conceptId: 'rhythm-half-rest',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: [], duration: 'hr' }],
+      label: 'Identify this rest symbol (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Half Rest (2 beats)',
+      choices: [
+        'Whole Rest (4 beats)',
+        'Half Rest (2 beats)',
+        'Quarter Rest (1 beat)',
+        'Eighth Rest (½ beat)',
+      ],
+    },
+    explanation: 'A Half Rest sits ON TOP of the 3rd (middle) line (looks like a top "hat") — 2 beats of silence.',
+  },
+  {
+    id: 'rhythm-quarter-rest-name',
+    conceptId: 'rhythm-quarter-rest',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: [], duration: 'qr' }],
+      label: 'Identify this rest symbol (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Quarter Rest (1 beat)',
+      choices: [
+        'Whole Rest (4 beats)',
+        'Half Rest (2 beats)',
+        'Quarter Rest (1 beat)',
+        'Eighth Rest (½ beat)',
+      ],
+    },
+    explanation: 'The squiggly lightning-bolt symbol is a Quarter Rest — 1 beat of silence in 4/4 time.',
+  },
+  {
+    id: 'rhythm-eighth-rest-name',
+    conceptId: 'rhythm-eighth-rest',
+    module: 'rhythm',
+    subTopic: 'basic-durations',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: [], duration: '8r' }],
+      label: 'Identify this rest symbol (4/4 time)',
+    },
+    expectedAnswer: {
+      canonicalText: 'Eighth Rest (½ beat)',
+      choices: [
+        'Half Rest (2 beats)',
+        'Quarter Rest (1 beat)',
+        'Eighth Rest (½ beat)',
+        'Sixteenth Rest (¼ beat)',
+      ],
+    },
+    explanation: 'A single-flagged slash is an Eighth Rest — ½ beat of silence in 4/4 time.',
+  },
+];
+
+const DOTTED_AND_TIES_CARDS: CardDefinition[] = [
+  {
+    id: 'rhythm-dotted-half-beats',
+    conceptId: 'rhythm-dotted-half',
+    module: 'rhythm',
+    subTopic: 'dotted-and-ties',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['G4'], duration: 'h', dotted: true }],
+      label: 'How many beats does this dotted note receive in 4/4 time?',
+    },
+    expectedAnswer: {
+      canonicalText: '3 beats (Dotted Half Note)',
+      choices: [
+        '1.5 beats (Dotted Quarter)',
+        '2 beats (Half Note)',
+        '3 beats (Dotted Half Note)',
+        '4 beats (Whole Note)',
+      ],
+    },
+    explanation: 'A dot adds half of the note’s value: Half Note (2) + half of 2 (1) = 3 beats.',
+  },
+  {
+    id: 'rhythm-dotted-quarter-beats',
+    conceptId: 'rhythm-dotted-quarter',
+    module: 'rhythm',
+    subTopic: 'dotted-and-ties',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [{ notes: ['A4'], duration: 'q', dotted: true }],
+      label: 'How many beats does this dotted note receive in 4/4 time?',
+    },
+    expectedAnswer: {
+      canonicalText: '1.5 beats (Dotted Quarter)',
+      choices: [
+        '1 beat (Quarter Note)',
+        '1.5 beats (Dotted Quarter)',
+        '2 beats (Half Note)',
+        '3 beats (Dotted Half)',
+      ],
+    },
+    explanation: 'A dot adds half of a quarter note’s value: 1 + 0.5 = 1.5 beats (three eighth notes).',
+  },
+  {
+    id: 'rhythm-tied-half-quarter',
+    conceptId: 'rhythm-tied-half-quarter',
+    module: 'rhythm',
+    subTopic: 'dotted-and-ties',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [
+        { notes: ['C5'], duration: 'h', tiedToNext: true },
+        { notes: ['C5'], duration: 'q' },
+      ],
+      label: 'How many total beats is this tied note held in 4/4 time?',
+    },
+    expectedAnswer: {
+      canonicalText: '3 beats (played once and held)',
+      choices: [
+        '2 beats (re-attacked)',
+        '3 beats (played once and held)',
+        '3 beats (played twice)',
+        '4 beats (played once and held)',
+      ],
+    },
+    explanation: 'A tie joins two identical pitches into one continuous sound: Half (2) + Quarter (1) = 3 beats held without re-striking.',
+  },
+  {
+    id: 'rhythm-beamed-eighths-total',
+    conceptId: 'rhythm-beamed-eighths',
+    module: 'rhythm',
+    subTopic: 'dotted-and-ties',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      timeSignature: '4/4',
+      events: [
+        { notes: ['E4'], duration: '8' },
+        { notes: ['G4'], duration: '8' },
+        { notes: ['A4'], duration: 'q' },
+      ],
+      label: 'How many total beats are in this rhythm figure (4/4 time)?',
+    },
+    expectedAnswer: {
+      canonicalText: '2 beats total',
+      choices: ['1 beat total', '1.5 beats total', '2 beats total', '3 beats total'],
+    },
+    explanation: 'Two beamed eighth notes equal 1 beat (½ + ½), plus one quarter note (1) = 2 beats total.',
+  },
+];
+
+const EAR_INTERVAL_CARDS: CardDefinition[] = [
+  {
+    id: 'ear-interval-M3-C4-E4',
+    conceptId: 'interval-M3',
+    module: 'chords',
+    subTopic: 'ear-intervals',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      events: [
+        { notes: ['C4'], duration: 'h' },
+        { notes: ['E4'], duration: 'h' },
+      ],
+      hideNotation: true,
+      autoPlayAudio: true,
+      label: 'Listen carefully — which ascending interval did you hear?',
+    },
+    expectedAnswer: {
+      midiNotes: [60, 64],
+      canonicalText: 'Major 3rd (4 semitones)',
+      choices: [
+        'Minor 3rd (3 semitones)',
+        'Major 3rd (4 semitones)',
+        'Perfect 4th (5 semitones)',
+        'Perfect 5th (7 semitones)',
+      ],
+    },
+    explanation: 'C4 → E4 spans 4 semitones: a bright Major 3rd (like the opening of "When the Saints Go Marching In").',
+  },
+  {
+    id: 'ear-interval-m3-A4-C5',
+    conceptId: 'interval-m3',
+    module: 'chords',
+    subTopic: 'ear-intervals',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      events: [
+        { notes: ['A4'], duration: 'h' },
+        { notes: ['C5'], duration: 'h' },
+      ],
+      hideNotation: true,
+      autoPlayAudio: true,
+      label: 'Listen carefully — which ascending interval did you hear?',
+    },
+    expectedAnswer: {
+      midiNotes: [69, 72],
+      canonicalText: 'Minor 3rd (3 semitones)',
+      choices: [
+        'Minor 3rd (3 semitones)',
+        'Major 3rd (4 semitones)',
+        'Perfect 4th (5 semitones)',
+        'Perfect 5th (7 semitones)',
+      ],
+    },
+    explanation: 'A4 → C5 spans 3 semitones: a darker Minor 3rd (like the opening of "Greensleeves").',
+  },
+  {
+    id: 'ear-interval-P4-C4-F4',
+    conceptId: 'interval-P4',
+    module: 'chords',
+    subTopic: 'ear-intervals',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      events: [
+        { notes: ['C4'], duration: 'h' },
+        { notes: ['F4'], duration: 'h' },
+      ],
+      hideNotation: true,
+      autoPlayAudio: true,
+      label: 'Listen carefully — which ascending interval did you hear?',
+    },
+    expectedAnswer: {
+      midiNotes: [60, 65],
+      canonicalText: 'Perfect 4th (5 semitones)',
+      choices: [
+        'Minor 3rd (3 semitones)',
+        'Major 3rd (4 semitones)',
+        'Perfect 4th (5 semitones)',
+        'Perfect 5th (7 semitones)',
+      ],
+    },
+    explanation: 'C4 → F4 spans 5 semitones: a Perfect 4th (the opening two notes of "Here Comes the Bride").',
+  },
+  {
+    id: 'ear-interval-P5-C4-G4',
+    conceptId: 'interval-P5',
+    module: 'chords',
+    subTopic: 'ear-intervals',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      events: [
+        { notes: ['C4'], duration: 'h' },
+        { notes: ['G4'], duration: 'h' },
+      ],
+      hideNotation: true,
+      autoPlayAudio: true,
+      label: 'Listen carefully — which ascending interval did you hear?',
+    },
+    expectedAnswer: {
+      midiNotes: [60, 67],
+      canonicalText: 'Perfect 5th (7 semitones)',
+      choices: [
+        'Major 3rd (4 semitones)',
+        'Perfect 4th (5 semitones)',
+        'Perfect 5th (7 semitones)',
+        'Octave (12 semitones)',
+      ],
+    },
+    explanation: 'C4 → G4 spans 7 semitones: a hollow, open Perfect 5th (like the opening of "Star Wars" or "Twinkle Twinkle").',
+  },
+  {
+    id: 'ear-interval-P8-C4-C5',
+    conceptId: 'interval-P8',
+    module: 'chords',
+    subTopic: 'ear-intervals',
+    inputMode: 'multiple_choice',
+    promptData: {
+      clef: 'treble',
+      events: [
+        { notes: ['C4'], duration: 'h' },
+        { notes: ['C5'], duration: 'h' },
+      ],
+      hideNotation: true,
+      autoPlayAudio: true,
+      label: 'Listen carefully — which ascending interval did you hear?',
+    },
+    expectedAnswer: {
+      midiNotes: [60, 72],
+      canonicalText: 'Octave (12 semitones)',
+      choices: [
+        'Major 3rd (4 semitones)',
+        'Perfect 4th (5 semitones)',
+        'Perfect 5th (7 semitones)',
+        'Octave (12 semitones)',
+      ],
+    },
+    explanation: 'C4 → C5 spans 12 semitones: a Perfect Octave (like the opening leap of "Somewhere Over the Rainbow").',
+  },
+];
+
+interface TriadSpec {
+  symbol: string;
+  displayName: string;
+  quality: 'major' | 'minor';
+  notes: [string, string, string];
+  formula: string;
+}
+
+const BEGINNER_TRIADS: readonly TriadSpec[] = [
+  {
+    symbol: 'C',
+    displayName: 'C Major',
+    quality: 'major',
+    notes: ['C4', 'E4', 'G4'],
+    formula: 'C (root) + E (Major 3rd, +4 semitones) + G (Perfect 5th, +7 semitones) — all white keys.',
+  },
+  {
+    symbol: 'F',
+    displayName: 'F Major',
+    quality: 'major',
+    notes: ['F4', 'A4', 'C5'],
+    formula: 'F (root) + A (Major 3rd) + C (Perfect 5th) — all white keys.',
+  },
+  {
+    symbol: 'G',
+    displayName: 'G Major',
+    quality: 'major',
+    notes: ['G4', 'B4', 'D5'],
+    formula: 'G (root) + B (Major 3rd) + D (Perfect 5th) — all white keys.',
+  },
+  {
+    symbol: 'D',
+    displayName: 'D Major',
+    quality: 'major',
+    notes: ['D4', 'F#4', 'A4'],
+    formula: 'D (root) + F# (Major 3rd, raised middle black key) + A (Perfect 5th).',
+  },
+  {
+    symbol: 'Am',
+    displayName: 'A Minor',
+    quality: 'minor',
+    notes: ['A4', 'C5', 'E5'],
+    formula: 'A (root) + C (Minor 3rd, +3 semitones) + E (Perfect 5th, +7 semitones) — all white keys.',
+  },
+  {
+    symbol: 'Dm',
+    displayName: 'D Minor',
+    quality: 'minor',
+    notes: ['D4', 'F4', 'A4'],
+    formula: 'D (root) + F (Minor 3rd) + A (Perfect 5th) — all white keys.',
+  },
+  {
+    symbol: 'Em',
+    displayName: 'E Minor',
+    quality: 'minor',
+    notes: ['E4', 'G4', 'B4'],
+    formula: 'E (root) + G (Minor 3rd) + B (Perfect 5th) — all white keys.',
+  },
+  {
+    symbol: 'Cm',
+    displayName: 'C Minor',
+    quality: 'minor',
+    notes: ['C4', 'Eb4', 'G4'],
+    formula: 'C (root) + Eb (Minor 3rd — C Major with the middle note lowered by 1 half step) + G.',
+  },
+];
+
+function createTriadCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const triad of BEGINNER_TRIADS) {
+    const midis = triad.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((m): m is number => m !== null);
+    const conceptId = `triad-${triad.symbol}`;
+
+    // Modality 1: Play the triad (any octave / voicing matching the pitch-class set)
+    cards.push({
+      id: `triads-${triad.symbol}-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'root-triads',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        label: `Play this ${triad.displayName} triad (${triad.symbol}) on your keyboard`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${triad.displayName} (${triad.notes.join('–')})`,
+      },
+      explanation: `${triad.displayName} (${triad.symbol}): ${triad.formula}`,
+    });
+
+    // Modality 2: Name the written triad
+    cards.push({
+      id: `triads-${triad.symbol}-name`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'root-triads',
+      inputMode: 'text',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        label: 'Name this triad (e.g., C, F, Am, Dm)',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText: triad.symbol,
+        textAliases: [triad.displayName],
+      },
+      explanation: `${triad.displayName} (${triad.symbol}): ${triad.formula}`,
+    });
+
+    // Modality 3: Ear training — Major vs Minor quality
+    cards.push({
+      id: `triads-${triad.symbol}-ear`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'root-triads',
+      inputMode: 'multiple_choice',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        hideNotation: true,
+        autoPlayAudio: true,
+        label: 'Listen carefully — is this triad Major or Minor?',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText:
+          triad.quality === 'major'
+            ? 'Major Triad (bright & happy)'
+            : 'Minor Triad (dark & moody)',
+        choices: ['Major Triad (bright & happy)', 'Minor Triad (dark & moody)'],
+      },
+      explanation: `That was ${triad.displayName} (${triad.symbol}). ${triad.formula}`,
+    });
+  }
+
+  return cards;
+}
+
+interface ProgressionSpec {
+  id: string;
+  keySignature: string;
+  keyLabel: string;
+  numerals: string;
+  chords: Array<{ symbol: string; notes: string[] }>;
+  explanation: string;
+}
+
+const COMMON_PROGRESSIONS: readonly ProgressionSpec[] = [
+  {
+    id: 'C-I-IV-V-I',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    numerals: 'I - IV - V - I',
+    chords: [
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+      { symbol: 'F', notes: ['F4', 'A4', 'C5'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+    ],
+    explanation:
+      'In C Major: C = I (tonic), F = IV (subdominant), G = V (dominant), resolving home to C = I.',
+  },
+  {
+    id: 'C-ii-V-I',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    numerals: 'ii - V - I',
+    chords: [
+      { symbol: 'Dm', notes: ['D4', 'F4', 'A4'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+    ],
+    explanation:
+      'The classic jazz & pop cadence in C Major: Dm = ii (minor), G = V (dominant tension), C = I (resolution).',
+  },
+  {
+    id: 'C-I-V-vi-IV',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    numerals: 'I - V - vi - IV',
+    chords: [
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+      { symbol: 'Am', notes: ['A4', 'C5', 'E5'] },
+      { symbol: 'F', notes: ['F4', 'A4', 'C5'] },
+    ],
+    explanation:
+      'The famous four-chord pop progression in C Major: C (I) → G (V) → Am (vi, lowercase minor) → F (IV).',
+  },
+  {
+    id: 'C-I-vi-IV-V',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    numerals: 'I - vi - IV - V',
+    chords: [
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+      { symbol: 'Am', notes: ['A4', 'C5', 'E5'] },
+      { symbol: 'F', notes: ['F4', 'A4', 'C5'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+    ],
+    explanation:
+      'The classic 50s doo-wop progression in C Major: C (I) → Am (vi) → F (IV) → G (V).',
+  },
+  {
+    id: 'G-I-IV-V-I',
+    keySignature: 'G',
+    keyLabel: 'G Major',
+    numerals: 'I - IV - V - I',
+    chords: [
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+      { symbol: 'D', notes: ['D4', 'F#4', 'A4'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+    ],
+    explanation:
+      'In G Major (1 sharp: F#): G = I, C = IV, D (D–F#–A) = V, resolving back to G = I.',
+  },
+  {
+    id: 'G-ii-V-I',
+    keySignature: 'G',
+    keyLabel: 'G Major',
+    numerals: 'ii - V - I',
+    chords: [
+      { symbol: 'Am', notes: ['A4', 'C5', 'E5'] },
+      { symbol: 'D', notes: ['D4', 'F#4', 'A4'] },
+      { symbol: 'G', notes: ['G4', 'B4', 'D5'] },
+    ],
+    explanation:
+      'In G Major (1 sharp: F#): Am = ii (minor 2nd degree), D = V (major 5th degree), G = I.',
+  },
+  {
+    id: 'F-ii-V-I',
+    keySignature: 'F',
+    keyLabel: 'F Major',
+    numerals: 'ii - V - I',
+    chords: [
+      { symbol: 'Gm', notes: ['G4', 'Bb4', 'D5'] },
+      { symbol: 'C', notes: ['C4', 'E4', 'G4'] },
+      { symbol: 'F', notes: ['F4', 'A4', 'C5'] },
+    ],
+    explanation:
+      'In F Major (1 flat: Bb): Gm (G–Bb–D) = ii (minor), C = V, resolving to F = I.',
+  },
+];
+
+function createProgressionCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const prog of COMMON_PROGRESSIONS) {
+    const conceptId = `prog-${prog.id}`;
+    const events: RhythmEvent[] = prog.chords.map((c) => ({
+      notes: c.notes,
+      duration: 'h',
+    }));
+    const midiSequence: number[][] = prog.chords.map((c) =>
+      c.notes.map((n) => Midi.toMidi(n)).filter((m): m is number => m !== null)
+    );
+    const progressionSymbols = prog.chords.map((c) => c.symbol);
+
+    // Modality 1: Roman Numeral Analysis (Text)
+    cards.push({
+      id: `prog-${prog.id}-analyze`,
+      conceptId,
+      module: 'progressions',
+      subTopic: 'common-progressions',
+      inputMode: 'text',
+      promptData: {
+        clef: 'treble',
+        keySignature: prog.keySignature,
+        events,
+        progression: progressionSymbols,
+        autoPlayAudio: true,
+        label: `Key of ${prog.keyLabel}: Write the Roman numerals for ${progressionSymbols.join(' → ')}`,
+      },
+      expectedAnswer: {
+        midiSequence,
+        canonicalText: prog.numerals,
+      },
+      explanation: prog.explanation,
+    });
+
+    // Modality 2: Play the Progression step-by-step on MIDI / QWERTY
+    cards.push({
+      id: `prog-${prog.id}-play`,
+      conceptId,
+      module: 'progressions',
+      subTopic: 'common-progressions',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        keySignature: prog.keySignature,
+        events,
+        progression: progressionSymbols,
+        label: `Key of ${prog.keyLabel}: Play ${prog.numerals} (${progressionSymbols.join(' → ')})`,
+      },
+      expectedAnswer: {
+        midiSequence,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${prog.numerals} (${progressionSymbols.join(' → ')})`,
+      },
+      explanation: prog.explanation,
+    });
+  }
+
+  return cards;
+}
+
+export const CURRICULUM_CARDS: readonly CardDefinition[] = [
+  ...createSingleNoteCards(
+    'treble',
+    'treble-naturals',
+    ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5'],
+    TREBLE_MNEMONICS
+  ),
+  ...createSingleNoteCards(
+    'bass',
+    'bass-naturals',
+    ['F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4'],
+    BASS_MNEMONICS
+  ),
+  ...createSingleNoteCards(
+    'treble',
+    'accidentals',
+    ['F#4', 'Bb4', 'C#4', 'Eb4', 'G#4'],
+    ACCIDENTAL_MNEMONICS,
+    true
+  ),
+  ...BASIC_RHYTHM_CARDS,
+  ...DOTTED_AND_TIES_CARDS,
+  ...EAR_INTERVAL_CARDS,
+  ...createTriadCards(),
+  ...createProgressionCards(),
+];
+
+function durationToBeats(ev: RhythmEvent): number {
+  const base = ev.duration.replace(/r$/, '');
+  let beats = 1;
+  if (base === 'w') beats = 4;
+  else if (base === 'h') beats = 2;
+  else if (base === 'q') beats = 1;
+  else if (base === '8') beats = 0.5;
+  else if (base === '16') beats = 0.25;
+  return ev.dotted ? beats * 1.5 : beats;
+}
+
+/** Plays the audio representation of a card (target pitch hint, ear-training interval/triad, or progression). */
+export async function playCardAudio(card: CardDefinition): Promise<void> {
+  await pianoAudio.unlock();
+
+  // Ear-training intervals: play melodically
+  if (card.promptData.hideNotation && card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length === 2) {
+    pianoAudio.playArpeggio(card.expectedAnswer.midiNotes, 0.45, '2n');
+    return;
+  }
+
+  // Ear-training triads: play full chord cleanly
+  if (card.promptData.hideNotation && card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length >= 3) {
+    pianoAudio.playChord(card.expectedAnswer.midiNotes, '2n', 0.8);
+    return;
+  }
+
+  // Multi-chord progressions: play each chord in tempo
+  if (card.expectedAnswer.midiSequence && card.expectedAnswer.midiSequence.length > 0) {
+    pianoAudio.playRhythmEvents(
+      card.expectedAnswer.midiSequence.map((midis, idx, arr) => ({
+        midis,
+        beats: idx === arr.length - 1 ? 2 : 1.5,
+      })),
+      96
+    );
+    return;
+  }
+
+  const events = card.promptData.events;
+  if (events && events.length > 0) {
+    const playable: Array<{ midis: number[]; beats: number }> = [];
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      const isRest = ev.notes.length === 0 || ev.duration.endsWith('r');
+      let beats = durationToBeats(ev);
+
+      // Merge tied duration into the first note so it sounds continuously
+      while (ev.tiedToNext && i + 1 < events.length) {
+        i++;
+        beats += durationToBeats(events[i]);
+        if (!events[i].tiedToNext) break;
+      }
+
+      const midis = isRest
+        ? []
+        : ev.notes
+            .map((n) => Midi.toMidi(n))
+            .filter((m): m is number => m !== null);
+
+      playable.push({ midis, beats });
+    }
+    pianoAudio.playRhythmEvents(playable, 96);
+    return;
+  }
+
+  if (card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length > 0) {
+    pianoAudio.playChord(card.expectedAnswer.midiNotes, '2n', 0.8);
+  }
+}

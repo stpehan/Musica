@@ -1,0 +1,532 @@
+import { useRef, useState } from 'react';
+import {
+  BookMarked,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  Download,
+  FastForward,
+  Flame,
+  GraduationCap,
+  Play,
+  Plus,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import {
+  exportBackupPayload,
+  importBackupPayload,
+  resetAllProgress,
+} from '../db/database';
+import type { UserSettings } from '../db/types';
+import { SUBTOPIC_CATALOG } from '../engine/curriculum';
+import type { StudyQueueSummary } from '../engine/srs';
+
+export interface DashboardProps {
+  settings: UserSettings;
+  summary: StudyQueueSummary;
+  hasPausedSession: boolean;
+  onUpdateSettings: (patch: Partial<Omit<UserSettings, 'id'>>) => Promise<void>;
+  onStartSession: (extraNewBonus?: number) => Promise<void>;
+  onResumeSession: () => Promise<void>;
+  onAdvanceDay: () => Promise<void>;
+  onOpenTheoryGuide: () => void;
+  onDataChanged: () => Promise<void>;
+}
+
+const MODULE_ACCENT: Record<string, string> = {
+  notation: 'text-sky-300 bg-sky-500/10 border-sky-500/25',
+  rhythm: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
+  chords: 'text-violet-300 bg-violet-500/10 border-violet-500/25',
+  progressions: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25',
+};
+
+export function Dashboard({
+  settings,
+  summary,
+  hasPausedSession,
+  onUpdateSettings,
+  onStartSession,
+  onResumeSession,
+  onAdvanceDay,
+  onOpenTheoryGuide,
+  onDataChanged,
+}: DashboardProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [backupNotice, setBackupNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const enabledSet = new Set(settings.enabledSubTopics);
+
+  const toggleSubTopic = async (subTopicId: string) => {
+    const next = new Set(enabledSet);
+    if (next.has(subTopicId)) {
+      next.delete(subTopicId);
+    } else {
+      next.add(subTopicId);
+    }
+    await onUpdateSettings({ enabledSubTopics: Array.from(next) });
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const payload = await exportBackupPayload();
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `music-theory-srs-backup-${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setBackupNotice({
+        kind: 'success',
+        text: `Exported ${payload.cardProgress.length} cards and ${payload.reviewLogs.length} review logs.`,
+      });
+    } catch (err) {
+      setBackupNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Failed to export backup.',
+      });
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const res = await importBackupPayload(text);
+      await onDataChanged();
+      setBackupNotice({
+        kind: 'success',
+        text: `Restored ${res.cardsRestored} cards and ${res.logsRestored} review logs.`,
+      });
+    } catch (err) {
+      setBackupNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not import backup file.',
+      });
+    }
+  };
+
+  const handleResetProgress = async () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    await resetAllProgress();
+    await onDataChanged();
+    setConfirmReset(false);
+    setBackupNotice({
+      kind: 'success',
+      text: 'All SRS progress and review logs were cleared.',
+    });
+  };
+
+  const totalReady = summary.queue.length;
+  const hasMoreNewBehindCap =
+    summary.newCapRemaining === 0 &&
+    Array.from(enabledSet).some((id) => (summary.perSubTopic.get(id)?.newCount ?? 0) > 0);
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Top KPI Row */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+            <span>Due Reviews</span>
+            <CalendarClock className="h-4 w-4 text-amber-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tracking-tight text-zinc-50">
+            {summary.dueCount}
+          </div>
+          <p className="mt-0.5 text-[11px] text-zinc-500">Scheduled by FSRS</p>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+            <span>New Today</span>
+            <Sparkles className="h-4 w-4 text-sky-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tracking-tight text-zinc-50">
+            {summary.newAvailableToday}
+          </div>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            {summary.newIntroducedToday} / {settings.newCardsPerDay} introduced today
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+            <span>Reviewed Today</span>
+            <Flame className="h-4 w-4 text-indigo-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tracking-tight text-zinc-50">
+            {summary.reviewedTodayCount}
+          </div>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            {summary.todayAccuracyPct !== null
+              ? `${summary.todayAccuracyPct}% retention today`
+              : 'No reviews logged yet'}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+            <span>Mastered</span>
+            <GraduationCap className="h-4 w-4 text-emerald-400" />
+          </div>
+          <div className="mt-2 text-2xl font-bold tracking-tight text-zinc-50">
+            {summary.masteredCount}{' '}
+            <span className="text-sm font-normal text-zinc-500">
+              / {summary.totalEnabledCount}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-zinc-500">Interval ≥ 3 days</p>
+        </div>
+      </section>
+
+      {/* Primary Study CTA Banner */}
+      <section className="flex flex-col gap-4 rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-zinc-900/90 to-zinc-900/90 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-300">
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Spaced Repetition Queue (FSRS)</span>
+            </div>
+            {hasPausedSession ? (
+              <>
+                <h2 className="text-xl font-bold tracking-tight text-zinc-50">
+                  Study session in progress
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Pick up right where you left off, or start over with a freshly shuffled queue.
+                </p>
+              </>
+            ) : totalReady > 0 ? (
+              <>
+                <h2 className="text-xl font-bold tracking-tight text-zinc-50">
+                  {totalReady} {totalReady === 1 ? 'card' : 'cards'} ready for this session
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  {summary.dueCount} due review{summary.dueCount === 1 ? '' : 's'} +{' '}
+                  {summary.newAvailableToday} new card{summary.newAvailableToday === 1 ? '' : 's'}
+                  {summary.buriedCount > 0 &&
+                    ` · ${summary.buriedCount} sibling ${summary.buriedCount === 1 ? 'card' : 'cards'} buried until tomorrow`}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-xl font-bold tracking-tight text-emerald-300">
+                  All caught up for today!
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  {settings.enabledSubTopics.length === 0
+                    ? 'Select one or more Learning Topics below to build your queue.'
+                    : 'Your scheduled reviews and daily new cards are complete.'}
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenTheoryGuide}
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-700/90 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+            >
+              <BookMarked className="h-4 w-4 text-indigo-400" />
+              Theory Guide
+            </button>
+
+            {hasPausedSession ? (
+              <>
+                <button
+                  type="button"
+                  disabled={totalReady === 0}
+                  onClick={() => void onStartSession(0)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700/90 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-amber-500/50 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw className="h-4 w-4 text-zinc-400" />
+                  Start Over
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onResumeSession()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Resume Study Session
+                </button>
+              </>
+            ) : (
+              <>
+                {totalReady === 0 && hasMoreNewBehindCap && (
+                  <button
+                    type="button"
+                    onClick={() => void onStartSession(5)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/25"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Study 5 Extra New Cards
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={totalReady === 0}
+                  onClick={() => void onStartSession(0)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Start Study Session
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Secondary Action Row — tucked below primary buttons to prevent misclicks */}
+        <div className="flex items-center justify-end border-t border-zinc-800/70 pt-3">
+          <button
+            type="button"
+            onClick={() => void onAdvanceDay()}
+            title="Unlock next day's due reviews and reset the daily new-card limit"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:border-amber-500/40 hover:bg-zinc-900 hover:text-amber-200"
+          >
+            <FastForward className="h-3 w-3" />
+            Advance +1 Day
+          </button>
+        </div>
+      </section>
+
+      {/* Learning Topics Selector */}
+      <section className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">Learning Topics</h3>
+            <p className="text-xs text-zinc-400">
+              Mix and match any topics you want in your daily spaced repetition queue.
+            </p>
+          </div>
+          <span className="font-mono text-xs text-zinc-500">
+            {settings.enabledSubTopics.length} / {SUBTOPIC_CATALOG.length} active
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {SUBTOPIC_CATALOG.map((topic) => {
+            const isEnabled = enabledSet.has(topic.id);
+            const stats = summary.perSubTopic.get(topic.id) ?? {
+              total: 0,
+              due: 0,
+              newCount: 0,
+              learning: 0,
+              mastered: 0,
+            };
+
+            return (
+              <button
+                key={topic.id}
+                type="button"
+                onClick={() => void toggleSubTopic(topic.id)}
+                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition ${
+                  isEnabled
+                    ? 'border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/15'
+                    : 'border-zinc-800 bg-zinc-950/60 opacity-75 hover:border-zinc-700 hover:opacity-100'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded border ${
+                          isEnabled
+                            ? 'border-indigo-400 bg-indigo-500 text-white'
+                            : 'border-zinc-600 bg-zinc-900'
+                        }`}
+                      >
+                        {isEnabled && <CheckCircle2 className="h-3 w-3" />}
+                      </span>
+                      <span className="text-sm font-semibold text-zinc-100">{topic.label}</span>
+                    </div>
+                    <p className="text-xs text-zinc-400">{topic.description}</p>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold capitalize ${
+                      MODULE_ACCENT[topic.module] ?? ''
+                    }`}
+                  >
+                    {topic.id === 'ear-intervals' ? 'Ear' : topic.module}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-2.5 font-mono text-[11px]">
+                  <div className="flex items-center gap-2.5">
+                    <span className={stats.due > 0 ? 'text-amber-300' : 'text-zinc-500'}>
+                      {stats.due} due
+                    </span>
+                    <span className={stats.newCount > 0 ? 'text-sky-300' : 'text-zinc-500'}>
+                      {stats.newCount} new
+                    </span>
+                  </div>
+                  <span className="text-zinc-500">
+                    {stats.mastered}/{stats.total} mastered
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Study Preferences + Data Backup */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Preferences */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+            <Settings2 className="h-4 w-4 text-indigo-400" />
+            Study Preferences
+          </div>
+
+          <div className="space-y-4">
+            {/* Daily New-Card Cap */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-zinc-200">New Cards Per Day</span>
+                <span className="font-mono font-semibold text-indigo-300">
+                  {settings.newCardsPerDay} cards/day
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="New Cards Per Day"
+                min={5}
+                max={40}
+                step={5}
+                value={settings.newCardsPerDay}
+                onChange={(e) => void onUpdateSettings({ newCardsPerDay: Number(e.target.value) })}
+                className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-indigo-500"
+              />
+            </div>
+
+            {/* Sibling Burying */}
+            <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold text-zinc-200">
+                  Bury Sibling Cards Until Tomorrow
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Avoids testing Play and Name for the exact same note in one sitting so one card
+                  doesn&apos;t spoil the other.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.burySiblings}
+                onChange={(e) => void onUpdateSettings({ burySiblings: e.target.checked })}
+                className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
+              />
+            </label>
+
+            {/* Auto-Advance */}
+            <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold text-zinc-200">
+                  Auto-Advance as Good on Clean First Try
+                </div>
+                <p className="text-[11px] text-zinc-400">
+                  Hands-free MIDI flow: automatically rates Good after ~1s when you nail a card
+                  without hints or retries.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.autoAdvanceOnCleanPass}
+                onChange={(e) =>
+                  void onUpdateSettings({ autoAdvanceOnCleanPass: e.target.checked })
+                }
+                className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Backup & Local Data */}
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-zinc-100">Local Storage &amp; Backups</h3>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              All SRS schedules, review history, and preferences are stored locally in your
+              browser&apos;s IndexedDB via Dexie.js. Export a JSON snapshot anytime to back up or
+              move your progress to another computer.
+            </p>
+          </div>
+
+          {backupNotice && (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                backupNotice.kind === 'success'
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                  : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+              }`}
+            >
+              {backupNotice.text}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void handleExportBackup()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+            >
+              <Download className="h-3.5 w-3.5 text-indigo-400" />
+              Export JSON Backup
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+            >
+              <Upload className="h-3.5 w-3.5 text-emerald-400" />
+              Import Backup
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(e) => void handleImportFile(e)}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => void handleResetProgress()}
+              onBlur={() => setConfirmReset(false)}
+              className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                confirmReset
+                  ? 'border-rose-500 bg-rose-500/20 text-rose-200'
+                  : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-rose-500/40 hover:text-rose-300'
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {confirmReset ? 'Click Again to Confirm Reset' : 'Reset Progress'}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

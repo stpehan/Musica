@@ -1,0 +1,329 @@
+import { useEffect, useRef } from 'react';
+import {
+  Accidental,
+  Beam,
+  Dot,
+  Formatter,
+  Renderer,
+  Stave,
+  StaveConnector,
+  StaveNote,
+  StaveTie,
+  Voice,
+  VoiceMode,
+} from 'vexflow';
+import { Midi } from 'tonal';
+import type { ClefType, RhythmEvent } from '../db/types';
+
+export type StaffFeedbackState = 'idle' | 'correct' | 'incorrect';
+export type DisplayClefType = ClefType | 'alto' | 'none';
+
+export interface StaffDisplayProps {
+  clef?: DisplayClefType;
+  keySignature?: string;
+  timeSignature?: string;
+  events: RhythmEvent[];
+  feedbackState?: StaffFeedbackState;
+  /** Compact horizontal framing for narrow 2- or 3-column symbol cards */
+  compact?: boolean;
+  /** Optional caption shown subtly under the staff (e.g., revealed note name) */
+  caption?: string;
+  className?: string;
+}
+
+interface ParsedPitch {
+  vfKey: string;
+  accidental: string | null;
+  midi: number;
+}
+
+/** Converts scientific pitch like "F#4", "Bb3", "C4" into VexFlow key "f#/4", "bb/3", "c/4" */
+function parsePitchForVexFlow(pitch: string): ParsedPitch {
+  const match = /^([A-Ga-g])(##|bb|#|b|n)?(-?\d+)$/.exec(pitch.trim());
+  if (!match) {
+    return { vfKey: 'b/4', accidental: null, midi: 60 };
+  }
+  const letter = match[1].toLowerCase();
+  const accidental = match[2] ?? null;
+  const octave = match[3];
+  const midi = Midi.toMidi(pitch) ?? 60;
+  return {
+    vfKey: `${letter}${accidental ?? ''}/${octave}`,
+    accidental,
+    midi,
+  };
+}
+
+function buildStaveNotes(
+  events: RhythmEvent[],
+  clef: 'treble' | 'bass' | 'alto',
+  hasNonCKeySignature: boolean
+): {
+  staveNotes: StaveNote[];
+  ties: StaveTie[];
+  beams: Beam[];
+} {
+  const staveNotes: StaveNote[] = [];
+
+  for (const ev of events) {
+    const isRest = ev.notes.length === 0 || ev.duration.endsWith('r');
+    const baseDur = ev.duration.replace(/r$/, '');
+    const durWithDot = ev.dotted ? `${baseDur}d` : baseDur;
+    const vfDuration = isRest ? `${durWithDot}r` : durWithDot;
+
+    let note: StaveNote;
+
+    if (isRest) {
+      const restKey = clef === 'bass' ? 'd/3' : clef === 'alto' ? 'c/4' : 'b/4';
+      note = new StaveNote({
+        clef,
+        keys: [restKey],
+        duration: vfDuration,
+      });
+    } else {
+      const parsed = ev.notes.map(parsePitchForVexFlow).sort((a, b) => a.midi - b.midi);
+      note = new StaveNote({
+        clef,
+        keys: parsed.map((p) => p.vfKey),
+        duration: vfDuration,
+        autoStem: true,
+      });
+
+      // VexFlow 4/5 does not draw accidentals automatically unless added or applied
+      if (!hasNonCKeySignature) {
+        parsed.forEach((p, idx) => {
+          if (p.accidental) {
+            note.addModifier(new Accidental(p.accidental), idx);
+          }
+        });
+      }
+    }
+
+    if (ev.dotted) {
+      Dot.buildAndAttach([note], { all: true });
+    }
+
+    staveNotes.push(note);
+  }
+
+  // Generate ties between consecutive events flagged with tiedToNext
+  const ties: StaveTie[] = [];
+  for (let i = 0; i < events.length - 1; i++) {
+    if (events[i].tiedToNext && events[i].notes.length > 0 && events[i + 1].notes.length > 0) {
+      ties.push(
+        new StaveTie({
+          firstNote: staveNotes[i],
+          lastNote: staveNotes[i + 1],
+          firstIndexes: [0],
+          lastIndexes: [0],
+        })
+      );
+    }
+  }
+
+  // Generate automatic beams for consecutive 8th/16th pitched notes
+  const beamableCandidates = staveNotes.filter((_, idx) => {
+    const ev = events[idx];
+    const isRest = ev.notes.length === 0 || ev.duration.endsWith('r');
+    return !isRest && (ev.duration === '8' || ev.duration === '16');
+  });
+
+  const beams = beamableCandidates.length >= 2 ? Beam.generateBeams(staveNotes) : [];
+
+  return { staveNotes, ties, beams };
+}
+
+function parseTimeSignature(sig?: string): { numBeats: number; beatValue: number } {
+  if (!sig) return { numBeats: 4, beatValue: 4 };
+  const [n, d] = sig.split('/').map(Number);
+  if (Number.isFinite(n) && Number.isFinite(d) && n > 0 && d > 0) {
+    return { numBeats: n, beatValue: d };
+  }
+  return { numBeats: 4, beatValue: 4 };
+}
+
+export function StaffDisplay({
+  clef = 'treble',
+  keySignature,
+  timeSignature,
+  events,
+  feedbackState = 'idle',
+  compact = false,
+  caption,
+  className = '',
+}: StaffDisplayProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    // React 18/19 StrictMode safe: clear before drawing and on cleanup
+    container.innerHTML = '';
+
+    const isGrand = clef === 'grand';
+    const width = compact
+      ? Math.max(190, Math.min(280, 140 + events.length * 52))
+      : Math.max(320, Math.min(540, 240 + events.length * 64));
+    const height = isGrand ? 250 : 145;
+
+    const renderer = new Renderer(container, Renderer.Backends.SVG);
+    renderer.resize(width, height);
+    const context = renderer.getContext();
+    context.setFillStyle('#18181b');
+    context.setStrokeStyle('#18181b');
+
+    const { numBeats, beatValue } = parseTimeSignature(timeSignature);
+    const hasNonCKey = Boolean(keySignature && keySignature !== 'C');
+
+    if (!isGrand) {
+      const staveX = compact ? 12 : 20;
+      const staveY = 18;
+      const staveWidth = width - staveX * 2;
+
+      const stave = new Stave(staveX, staveY, staveWidth);
+      if (clef !== 'none') {
+        stave.addClef(clef);
+      }
+      if (hasNonCKey && keySignature) {
+        stave.addKeySignature(keySignature);
+      }
+      if (timeSignature) {
+        stave.addTimeSignature(timeSignature);
+      }
+      stave.setContext(context).draw();
+
+      if (events.length > 0) {
+        const noteClef: 'treble' | 'bass' | 'alto' = clef === 'none' ? 'treble' : clef;
+        const { staveNotes, ties, beams } = buildStaveNotes(events, noteClef, hasNonCKey);
+        const voice = new Voice({ numBeats, beatValue });
+        voice.setMode(VoiceMode.SOFT);
+        voice.addTickables(staveNotes);
+
+        if (hasNonCKey && keySignature) {
+          Accidental.applyAccidentals([voice], keySignature);
+        }
+
+        const formatWidth = Math.max(64, staveWidth - (stave.getNoteStartX() - staveX) - (compact ? 14 : 24));
+        new Formatter().joinVoices([voice]).format([voice], formatWidth);
+
+        voice.draw(context, stave);
+        for (const beam of beams) {
+          beam.setContext(context).draw();
+        }
+        for (const tie of ties) {
+          tie.setContext(context).draw();
+        }
+      }
+    } else {
+      // Grand Staff (Treble + Bass connected with Brace)
+      const staveX = 34;
+      const staveWidth = width - 58;
+      const trebleStave = new Stave(staveX, 20, staveWidth);
+      const bassStave = new Stave(staveX, 125, staveWidth);
+
+      trebleStave.addClef('treble');
+      bassStave.addClef('bass');
+      if (hasNonCKey && keySignature) {
+        trebleStave.addKeySignature(keySignature);
+        bassStave.addKeySignature(keySignature);
+      }
+      if (timeSignature) {
+        trebleStave.addTimeSignature(timeSignature);
+        bassStave.addTimeSignature(timeSignature);
+      }
+
+      trebleStave.setContext(context).draw();
+      bassStave.setContext(context).draw();
+
+      new StaveConnector(trebleStave, bassStave)
+        .setType(StaveConnector.type.BRACE)
+        .setContext(context)
+        .draw();
+      new StaveConnector(trebleStave, bassStave)
+        .setType(StaveConnector.type.SINGLE_LEFT)
+        .setContext(context)
+        .draw();
+      new StaveConnector(trebleStave, bassStave)
+        .setType(StaveConnector.type.SINGLE_RIGHT)
+        .setContext(context)
+        .draw();
+
+      if (events.length > 0) {
+        const trebleEvents: RhythmEvent[] = events.map((ev) => ({
+          ...ev,
+          notes: ev.notes.filter((n) => (Midi.toMidi(n) ?? 60) >= 60),
+        }));
+        const bassEvents: RhythmEvent[] = events.map((ev) => ({
+          ...ev,
+          notes: ev.notes.filter((n) => (Midi.toMidi(n) ?? 60) < 60),
+        }));
+
+        const trebleBuilt = buildStaveNotes(trebleEvents, 'treble', hasNonCKey);
+        const bassBuilt = buildStaveNotes(bassEvents, 'bass', hasNonCKey);
+
+        const trebleVoice = new Voice({ numBeats, beatValue }).setMode(VoiceMode.SOFT);
+        const bassVoice = new Voice({ numBeats, beatValue }).setMode(VoiceMode.SOFT);
+        trebleVoice.addTickables(trebleBuilt.staveNotes);
+        bassVoice.addTickables(bassBuilt.staveNotes);
+
+        if (hasNonCKey && keySignature) {
+          Accidental.applyAccidentals([trebleVoice], keySignature);
+          Accidental.applyAccidentals([bassVoice], keySignature);
+        }
+
+        const noteStartOffset =
+          Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) - staveX;
+        const formatWidth = Math.max(120, staveWidth - noteStartOffset - 24);
+        new Formatter().joinVoices([trebleVoice, bassVoice]).format([trebleVoice, bassVoice], formatWidth);
+
+        trebleVoice.draw(context, trebleStave);
+        bassVoice.draw(context, bassStave);
+
+        for (const b of [...trebleBuilt.beams, ...bassBuilt.beams]) {
+          b.setContext(context).draw();
+        }
+        for (const t of [...trebleBuilt.ties, ...bassBuilt.ties]) {
+          t.setContext(context).draw();
+        }
+      }
+    }
+
+    // Make the generated SVG cleanly responsive inside any card width without overflowing
+    const svg = container.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.style.width = '100%';
+      svg.style.maxWidth = `${width}px`;
+      svg.style.height = 'auto';
+      svg.style.display = 'block';
+      svg.style.margin = '0 auto';
+    }
+
+    return () => {
+      container.innerHTML = '';
+    };
+  }, [clef, compact, events, keySignature, timeSignature]);
+
+  const borderClasses =
+    feedbackState === 'correct'
+      ? 'border-emerald-400 ring-2 ring-emerald-500/35'
+      : feedbackState === 'incorrect'
+        ? 'border-rose-400 ring-2 ring-rose-500/35'
+        : 'border-zinc-200/90';
+
+  return (
+    <div
+      className={`flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-zinc-50 px-3 py-2.5 shadow-inner transition ${borderClasses} ${className}`}
+    >
+      <div ref={containerRef} className="w-full min-w-0" />
+      {caption && (
+        <div className="mt-1 border-t border-zinc-200/80 pt-1.5 text-center text-xs font-semibold tracking-tight text-zinc-700">
+          {caption}
+        </div>
+      )}
+    </div>
+  );
+}
