@@ -28,6 +28,7 @@ const SALAMANDER_URLS: Record<string, string> = {
  */
 class PianoAudioEngine {
   private synth: Tone.PolySynth | null = null;
+  private uiSynth: Tone.Synth | null = null;
   private sampler: Tone.Sampler | null = null;
   private filter: Tone.Filter | null = null;
   private reverb: Tone.Reverb | null = null;
@@ -56,6 +57,12 @@ class PianoAudioEngine {
     // Always build a fallback synth so immediate/offline playback never drops notes
     this.synth = this.createSynthForTimbre(this.timbre === 'electric-piano' ? 'electric-piano' : 'warm-piano');
     this.synth.connect(this.filter);
+
+    // Lightweight dedicated synth for subtle right/wrong UI pop feedback (never interrupts ringing piano)
+    this.uiSynth = new Tone.Synth({
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.004, decay: 0.08, sustain: 0, release: 0.06 },
+    }).connect(this.volumeNode);
 
     if (this.timbre === 'grand-piano') {
       this.ensureGrandPianoSampler();
@@ -373,6 +380,34 @@ class PianoAudioEngine {
     }
   }
 
+  /** Plays a gentle, crisp upward pop for a correct flashcard answer without cutting piano audio. */
+  public playCorrectFeedback(): void {
+    this.ensureGraph();
+    if (this.muted || Tone.getContext().state !== 'running' || !this.uiSynth) return;
+    try {
+      const now = Tone.now() + 0.01;
+      this.uiSynth.volume.value = -8;
+      this.uiSynth.triggerAttackRelease('G5', 0.05, now, 0.55);
+      this.uiSynth.triggerAttackRelease('C6', 0.09, now + 0.075, 0.65);
+    } catch {
+      // Ignore rapid overlapping UI trigger collisions
+    }
+  }
+
+  /** Plays a soft low thud for a wrong flashcard attempt without being harsh. */
+  public playWrongFeedback(): void {
+    this.ensureGraph();
+    if (this.muted || Tone.getContext().state !== 'running' || !this.uiSynth) return;
+    try {
+      const now = Tone.now() + 0.01;
+      this.uiSynth.volume.value = -6;
+      this.uiSynth.triggerAttackRelease('Eb3', 0.055, now, 0.6);
+      this.uiSynth.triggerAttackRelease('C3', 0.1, now + 0.08, 0.55);
+    } catch {
+      // Ignore rapid overlapping UI trigger collisions
+    }
+  }
+
   public releaseAll(): void {
     const now = Tone.now();
     this.sampler?.releaseAll(now);
@@ -383,12 +418,14 @@ class PianoAudioEngine {
     this.stopScheduledPlayback();
     this.sampler?.dispose();
     this.synth?.dispose();
+    this.uiSynth?.dispose();
     this.filter?.dispose();
     this.reverb?.dispose();
     this.volumeNode?.dispose();
     this.limiter?.dispose();
     this.sampler = null;
     this.synth = null;
+    this.uiSynth = null;
     this.filter = null;
     this.reverb = null;
     this.volumeNode = null;

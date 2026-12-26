@@ -148,6 +148,16 @@ const RATING_STYLE: Record<SrsRating, { idle: string; suggested: string }> = {
   },
 };
 
+function shuffleChoices(choices: readonly string[] | undefined): string[] {
+  if (!choices || choices.length <= 1) return choices ? [...choices] : [];
+  const copy = [...choices];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export function StudyCard({
   card,
   instanceKey,
@@ -174,6 +184,7 @@ export function StudyCard({
   const [autoAdvanceCancelled, setAutoAdvanceCancelled] = useState(false);
   const [pianoReady, setPianoReady] = useState(!switchedIntoPiano);
   const [wrongModeNudge, setWrongModeNudge] = useState(false);
+  const [flashState, setFlashState] = useState<'none' | 'correct' | 'wrong'>('none');
 
   const [textValue, setTextValue] = useState('');
   const textInputRef = useRef<HTMLInputElement | null>(null);
@@ -184,6 +195,33 @@ export function StudyCard({
   const stepReadyAtRef = useRef<number>(Date.now());
   const ratedRef = useRef(false);
   const lastEvaluatedMidisKeyRef = useRef('');
+  const flashTimerRef = useRef<number | null>(null);
+
+  const triggerFlash = useCallback((kind: 'correct' | 'wrong') => {
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    setFlashState(kind);
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashState('none');
+      flashTimerRef.current = null;
+    }, 480);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Randomize multiple-choice options fresh on every appearance AND every revision/re-queue
+  const shuffledChoices = useMemo(
+    () => shuffleChoices(card.expectedAnswer.choices),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [instanceKey, card.expectedAnswer.choices]
+  );
 
   const midiSequence = card.expectedAnswer.midiSequence;
   const isSequenceCard = Boolean(midiSequence && midiSequence.length > 0 && card.inputMode === 'midi_or_qwerty');
@@ -205,6 +243,7 @@ export function StudyCard({
       previousInputMode !== 'midi_or_qwerty';
     setPianoReady(!requiresReady);
     setWrongModeNudge(false);
+    setFlashState('none');
     const now = Date.now();
     cardShownAtRef.current = now;
     stepReadyAtRef.current = now;
@@ -299,8 +338,12 @@ export function StudyCard({
       setResolvedMeta(meta);
       setStatus(nextStatus);
       setFeedbackHint(null);
+      if (nextStatus === 'correct') {
+        triggerFlash('correct');
+        pianoAudio.playCorrectFeedback();
+      }
     },
-    []
+    [triggerFlash]
   );
 
   const submitRating = useCallback(
@@ -337,9 +380,24 @@ export function StudyCard({
 
   const handleReveal = useCallback(() => {
     if (status !== 'answering') return;
+    // Ensure highlighted answer keys are inside the visible piano octave window
+    const targetMidis = isSequenceCard
+      ? (midiSequence?.[Math.min(sequenceStepIndex, (midiSequence?.length ?? 1) - 1)] ?? [])
+      : (card.expectedAnswer.midiNotes ?? []);
+    if (targetMidis.length > 0) {
+      const minTarget = Math.min(...targetMidis);
+      const maxTarget = Math.max(...targetMidis);
+      if (minTarget < 48) {
+        piano.setOctaveShift(-1);
+      } else if (maxTarget > 76) {
+        piano.setOctaveShift(1);
+      } else {
+        piano.setOctaveShift(0);
+      }
+    }
     finishAnswering('revealed', attempts + 1, usedHint);
     void playCardAudio(card);
-  }, [attempts, card, finishAnswering, status, usedHint]);
+  }, [attempts, card, finishAnswering, isSequenceCard, midiSequence, piano, sequenceStepIndex, status, usedHint]);
 
   const handlePlayHint = useCallback(() => {
     if (!card.promptData.autoPlayAudio && status === 'answering') {
@@ -407,6 +465,8 @@ export function StudyCard({
         lastEvaluatedMidisKeyRef.current = key;
         setAttempts((a) => a + 1);
         setFeedbackHint(immediateResult.hint ?? 'Not quite — try again!');
+        triggerFlash('wrong');
+        pianoAudio.playWrongFeedback();
       }, delayMs);
 
       return () => window.clearTimeout(timer);
@@ -424,6 +484,7 @@ export function StudyCard({
     pianoReady,
     sequenceStepIndex,
     status,
+    triggerFlash,
     usedHint,
   ]);
 
@@ -443,6 +504,8 @@ export function StudyCard({
       finishAnswering('correct', nextAttempts, usedHint);
       void playCardAudio(card);
     } else {
+      triggerFlash('wrong');
+      pianoAudio.playWrongFeedback();
       setFeedbackHint(
         result.feedbackHint ?? `"${textValue.trim()}" isn't right yet — try again or reveal.`
       );
@@ -460,10 +523,12 @@ export function StudyCard({
       if (evaluateChoiceAnswer(choice, card)) {
         finishAnswering('correct', nextAttempts, usedHint);
       } else {
+        triggerFlash('wrong');
+        pianoAudio.playWrongFeedback();
         finishAnswering('revealed', nextAttempts, usedHint);
       }
     },
-    [attempts, card, finishAnswering, status, usedHint]
+    [attempts, card, finishAnswering, status, triggerFlash, usedHint]
   );
 
   // Keyboard shortcuts:
@@ -525,7 +590,6 @@ export function StudyCard({
       }
 
       if (card.inputMode === 'multiple_choice') {
-        const choices = card.expectedAnswer.choices ?? [];
         const digitMap: Record<string, number> = {
           Digit1: 0,
           Digit2: 1,
@@ -533,16 +597,40 @@ export function StudyCard({
           Digit4: 3,
         };
         const idx = digitMap[e.code];
-        if (idx !== undefined && choices[idx]) {
+        if (idx !== undefined && shuffledChoices[idx]) {
           e.preventDefault();
-          handleChoicePick(choices[idx]);
+          handleChoicePick(shuffledChoices[idx]);
         }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [armPiano, card, handleChoicePick, handlePlayHint, isActive, pianoReady, status, submitRating, suggested]);
+  }, [armPiano, card, handleChoicePick, handlePlayHint, isActive, pianoReady, shuffledChoices, status, submitRating, suggested]);
+
+  // Target notes highlighted on the keyboard once answered or revealed (single notes, chords, inversions & sequences)
+  const revealedTargetMidis = useMemo<ReadonlySet<number>>(() => {
+    if (status === 'answering') return new Set();
+    if (card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length > 0) {
+      return new Set(card.expectedAnswer.midiNotes);
+    }
+    if (midiSequence && midiSequence.length > 0) {
+      const idx = Math.min(sequenceStepIndex, midiSequence.length - 1);
+      return new Set(midiSequence[idx] ?? []);
+    }
+    return new Set();
+  }, [card.expectedAnswer.midiNotes, midiSequence, sequenceStepIndex, status]);
+
+  // Auto-center visible keyboard range on revealed text-mode note/chord cards
+  const textRevealBaseMidi = useMemo(() => {
+    if (revealedTargetMidis.size === 0) return 48;
+    const midis = Array.from(revealedTargetMidis);
+    const minM = Math.min(...midis);
+    const maxM = Math.max(...midis);
+    if (minM < 48) return 36;
+    if (maxM > 76) return 60;
+    return 48;
+  }, [revealedTargetMidis]);
 
   const staffFeedback: StaffFeedbackState =
     status === 'correct'
@@ -568,36 +656,125 @@ export function StudyCard({
     resolvedMeta.attempts === 1 &&
     !resolvedMeta.usedHint;
 
+  const flashClasses =
+    flashState === 'correct'
+      ? 'bg-emerald-500/20 ring-2 ring-emerald-400/75'
+      : flashState === 'wrong'
+        ? 'bg-rose-500/20 ring-2 ring-rose-400/75'
+        : 'bg-zinc-900/65';
+
+  const showSideBySideTextReveal =
+    card.inputMode === 'text' && status !== 'answering' && revealedTargetMidis.size > 0;
+
+  const notationStageNode = isAudioOnlyHidden ? (
+    <button
+      type="button"
+      onClick={handlePlayHint}
+      className="group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-violet-500/35 bg-gradient-to-b from-violet-950/40 to-zinc-950 px-6 py-5 transition hover:border-violet-400/60"
+    >
+      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-500/20 ring-1 ring-violet-400/40 transition group-hover:scale-105">
+        <Headphones className="h-5 w-5 text-violet-300" />
+      </div>
+      <div className="text-sm font-semibold text-violet-100">
+        Click or press{' '}
+        <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs">Space</kbd> to
+        hear the {card.subTopic === 'root-triads' ? 'chord' : 'interval'}
+      </div>
+      <p className="text-xs text-zinc-400">Notation stays hidden until you answer</p>
+    </button>
+  ) : isSymbolOnlyPrompt && card.promptData.chordPrompt ? (
+    <div className="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-indigo-500/35 bg-gradient-to-b from-indigo-950/45 to-zinc-950 px-6 py-5 text-center shadow-inner">
+      {card.promptData.chordPrompt.badge && (
+        <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-200">
+          {card.promptData.chordPrompt.badge}
+        </span>
+      )}
+      <div className="font-sans text-4xl font-extrabold tracking-tight text-zinc-50 sm:text-5xl">
+        {card.promptData.chordPrompt.symbol}
+      </div>
+      {card.promptData.chordPrompt.subtitle && (
+        <p className="text-xs font-medium text-zinc-300">
+          {card.promptData.chordPrompt.subtitle}
+        </p>
+      )}
+      <p className="text-[11px] text-zinc-500">
+        Build from keyboard memory — staff reveals after you answer
+        {(card.expectedAnswer.midiNotes?.length ?? 0) >= 4
+          ? ' · Tip: press Tab for Latch Mode on laptops'
+          : ''}
+      </p>
+    </div>
+  ) : (
+    <StaffDisplay
+      clef={card.promptData.clef ?? 'treble'}
+      keySignature={card.promptData.keySignature}
+      timeSignature={card.promptData.timeSignature}
+      events={card.promptData.events ?? []}
+      feedbackState={staffFeedback}
+      activeEventIndex={
+        isSequenceCard && status === 'answering' ? sequenceStepIndex : null
+      }
+    />
+  );
+
+  const textFormNode = (
+    <form
+      onSubmit={handleTextSubmit}
+      className={`mx-auto flex w-full items-center gap-2 ${
+        showSideBySideTextReveal ? 'max-w-full' : 'max-w-lg'
+      }`}
+    >
+      <input
+        ref={textInputRef}
+        type="text"
+        value={textValue}
+        disabled={status !== 'answering'}
+        onChange={(e) => {
+          setTextValue(e.target.value);
+          if (feedbackHint) setFeedbackHint(null);
+        }}
+        placeholder={
+          card.module === 'progressions'
+            ? 'Type Roman numerals (e.g. ii - V - I)…'
+            : card.subTopic === 'seventh-chords'
+              ? 'Type 7th chord (e.g. Cmaj7, G7, Dm7)…'
+              : card.module === 'chords'
+                ? 'Type chord symbol (e.g. C, F#m, Bb)…'
+                : 'Type note name (e.g. C or C4)…'
+        }
+        autoComplete="off"
+        spellCheck={false}
+        className="flex-1 rounded-xl border border-amber-500/45 bg-zinc-950 px-4 py-2.5 text-base font-medium text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/25 disabled:opacity-65"
+      />
+      {status === 'answering' && (
+        <button
+          type="submit"
+          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
+        >
+          Check
+        </button>
+      )}
+    </form>
+  );
+
   return (
     <div
-      className={`flex flex-col gap-5 rounded-2xl border bg-zinc-900/65 p-5 shadow-xl shadow-black/30 sm:p-6 ${modeTheme.cardAccent}`}
+      className={`flex flex-col gap-2 rounded-2xl border p-3 shadow-xl shadow-black/30 transition-all duration-300 sm:px-4 sm:py-3 ${modeTheme.cardAccent} ${flashClasses}`}
     >
       {/* Card Meta Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${stateBadge.classes}`}
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${stateBadge.classes}`}
           >
             {stateBadge.label}
           </span>
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${moduleBadge.classes}`}
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${moduleBadge.classes}`}
           >
             {moduleBadgeLabel}
           </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${modeTheme.badgeClasses}`}
-          >
-            {card.inputMode === 'midi_or_qwerty' ? (
-              <Piano className="h-3 w-3" />
-            ) : card.inputMode === 'text' ? (
-              <PenLine className="h-3 w-3" />
-            ) : (
-              <ListChecks className="h-3 w-3" />
-            )}
-            {modeTheme.label}
-          </span>
-          <span className="font-mono text-xs text-zinc-500">
+          <span className="ml-1 font-mono text-xs text-zinc-500">
             {remainingCount} left · {reviewedInSession} done
           </span>
         </div>
@@ -606,11 +783,11 @@ export function StudyCard({
           <button
             type="button"
             onClick={handlePlayHint}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
           >
             <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
             {card.promptData.hideNotation ? 'Replay Audio' : 'Hear Target'}
-            <kbd className="ml-1 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
+            <kbd className="ml-0.5 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
               Space
             </kbd>
           </button>
@@ -619,7 +796,7 @@ export function StudyCard({
             <button
               type="button"
               onClick={handleReveal}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 text-xs font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
             >
               <Eye className="h-3.5 w-3.5" />
               Reveal
@@ -629,83 +806,54 @@ export function StudyCard({
       </div>
 
       {/* Distinct Mode Banner + Prompt Heading */}
-      <div className="flex flex-col items-center gap-2 text-center">
+      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center">
         <div
-          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold tracking-wide ${modeTheme.bannerClasses}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${modeTheme.bannerClasses}`}
         >
           {card.inputMode === 'midi_or_qwerty' ? (
-            <Piano className="h-3.5 w-3.5" />
+            <Piano className="h-3 w-3" />
           ) : card.inputMode === 'text' ? (
-            <PenLine className="h-3.5 w-3.5" />
+            <PenLine className="h-3 w-3" />
           ) : (
-            <ListChecks className="h-3.5 w-3.5" />
+            <ListChecks className="h-3 w-3" />
           )}
           <span>{modeTheme.bannerTitle}</span>
-          <span className="hidden font-normal opacity-80 sm:inline">· {modeTheme.bannerSub}</span>
         </div>
-        <h2 className="text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">
+        <h2 className="text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
           {card.promptData.label}
         </h2>
       </div>
 
-      {/* Notation Stage, Symbol-Only Chord Stage, OR Ear-Training Audio Prompt */}
-      <div className="mx-auto w-full max-w-xl">
-        {isAudioOnlyHidden ? (
-          <button
-            type="button"
-            onClick={handlePlayHint}
-            className="group flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-violet-500/35 bg-gradient-to-b from-violet-950/40 to-zinc-950 px-6 py-10 transition hover:border-violet-400/60"
-          >
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/20 ring-1 ring-violet-400/40 transition group-hover:scale-105">
-              <Headphones className="h-7 w-7 text-violet-300" />
-            </div>
-            <div className="text-sm font-semibold text-violet-100">
-              Click or press{' '}
-              <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs">Space</kbd> to
-              hear the {card.subTopic === 'root-triads' ? 'chord' : 'interval'}
-            </div>
-            <p className="text-xs text-zinc-400">Notation stays hidden until you answer</p>
-          </button>
-        ) : isSymbolOnlyPrompt && card.promptData.chordPrompt ? (
-          <div className="flex w-full flex-col items-center justify-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-gradient-to-b from-indigo-950/45 to-zinc-950 px-6 py-9 text-center shadow-inner">
-            {card.promptData.chordPrompt.badge && (
-              <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-200">
-                {card.promptData.chordPrompt.badge}
-              </span>
-            )}
-            <div className="font-sans text-5xl font-extrabold tracking-tight text-zinc-50 sm:text-6xl">
-              {card.promptData.chordPrompt.symbol}
-            </div>
-            {card.promptData.chordPrompt.subtitle && (
-              <p className="text-xs font-medium text-zinc-300">
-                {card.promptData.chordPrompt.subtitle}
-              </p>
-            )}
-            <p className="mt-1 text-[11px] text-zinc-500">
-              Build from keyboard memory — staff reveals after you answer
-              {(card.expectedAnswer.midiNotes?.length ?? 0) >= 4
-                ? ' · Tip: press Tab for Latch Mode on laptops'
-                : ''}
-            </p>
+      {/* Side-by-side layout on desktop when a Type-Answer card reveals its target piano keys */}
+      {showSideBySideTextReveal ? (
+        <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-12">
+          <div className="flex flex-col gap-2 lg:col-span-5">
+            {notationStageNode}
+            {textFormNode}
           </div>
-        ) : (
-          <StaffDisplay
-            clef={card.promptData.clef ?? 'treble'}
-            keySignature={card.promptData.keySignature}
-            timeSignature={card.promptData.timeSignature}
-            events={card.promptData.events ?? []}
-            feedbackState={staffFeedback}
-            activeEventIndex={
-              isSequenceCard && status === 'answering' ? sequenceStepIndex : null
-            }
-            caption={
-              status !== 'answering' && card.expectedAnswer.canonicalText
-                ? `Answer: ${card.expectedAnswer.canonicalText}`
-                : undefined
-            }
-          />
-        )}
-      </div>
+          <div className="space-y-1 lg:col-span-7">
+            <div className="text-center text-xs font-medium text-emerald-300">
+              Target {revealedTargetMidis.size > 1 ? 'chord keys' : 'key'} highlighted on piano:
+            </div>
+            <VirtualPiano
+              baseMidi={textRevealBaseMidi}
+              octaveShift={Math.round((textRevealBaseMidi - 48) / 12)}
+              heldNotes={piano.heldNotes}
+              latchedNotes={piano.latchedNotes}
+              sustainedNotes={piano.sustainedNotes}
+              highlightedNotes={revealedTargetMidis}
+              compact={true}
+              showQwertyLabels={false}
+              showAllNoteNames={false}
+              onPointerNoteOn={piano.pointerNoteOn}
+              onPointerNoteOff={piano.pointerNoteOff}
+            />
+          </div>
+        </div>
+      ) : (
+        /* Centered Notation / Chord / Audio Stage */
+        <div className="mx-auto w-full max-w-xl">{notationStageNode}</div>
+      )}
 
       {/* Step-by-step Sequence Stepper (hides upcoming note names on melody sight-reading cards!) */}
       {isSequenceCard && card.promptData.progression && (
@@ -718,7 +866,7 @@ export function StudyCard({
             return (
               <div key={`${symbol}-${idx}`} className="flex items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 font-mono text-sm font-bold transition ${
                     isDone
                       ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                       : isCurrent
@@ -740,7 +888,7 @@ export function StudyCard({
 
       {/* Inline Feedback Hint */}
       {status === 'answering' && feedbackHint && (
-        <div className="mx-auto flex max-w-xl items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200">
+        <div className="mx-auto flex max-w-xl items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-200">
           <HelpCircle className="h-4 w-4 shrink-0 text-amber-400" />
           <span>{feedbackHint}</span>
         </div>
@@ -748,8 +896,8 @@ export function StudyCard({
 
       {/* Answer Interaction Area */}
       {card.inputMode === 'multiple_choice' && (
-        <div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {(card.expectedAnswer.choices ?? []).map((choice, idx) => {
+        <div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+          {shuffledChoices.map((choice, idx) => {
             const isCorrectOption = evaluateChoiceAnswer(choice, card);
             const isPicked = selectedChoice === choice;
 
@@ -773,7 +921,7 @@ export function StudyCard({
                 type="button"
                 disabled={status !== 'answering'}
                 onClick={() => handleChoicePick(choice)}
-                className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${btnClasses}`}
+                className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm font-medium transition ${btnClasses}`}
               >
                 <kbd className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-800/90 font-mono text-xs font-semibold text-zinc-400">
                   {idx + 1}
@@ -785,95 +933,19 @@ export function StudyCard({
         </div>
       )}
 
-      {card.inputMode === 'text' && (
-        <form
-          onSubmit={handleTextSubmit}
-          className="mx-auto flex w-full max-w-md items-center gap-2"
-        >
-          <input
-            ref={textInputRef}
-            type="text"
-            value={textValue}
-            disabled={status !== 'answering'}
-            onChange={(e) => {
-              setTextValue(e.target.value);
-              if (feedbackHint) setFeedbackHint(null);
-            }}
-            placeholder={
-              card.module === 'progressions'
-                ? 'Type Roman numerals (e.g. ii - V - I)…'
-                : card.subTopic === 'seventh-chords'
-                  ? 'Type 7th chord (e.g. Cmaj7, G7, Dm7)…'
-                  : card.module === 'chords'
-                    ? 'Type chord symbol (e.g. C, F#m, Bb)…'
-                    : 'Type note name (e.g. C or C4)…'
-            }
-            autoComplete="off"
-            spellCheck={false}
-            className="flex-1 rounded-xl border border-amber-500/45 bg-zinc-950 px-4 py-2.5 text-sm font-medium text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/25 disabled:opacity-60"
-          />
-          {status === 'answering' && (
-            <button
-              type="submit"
-              className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
-            >
-              Check
-            </button>
-          )}
-        </form>
-      )}
+      {card.inputMode === 'text' && !showSideBySideTextReveal && textFormNode}
 
       {card.inputMode === 'midi_or_qwerty' && (
-        <div className="space-y-3">
-          {status === 'answering' && !pianoReady && (
-            <div
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition ${
-                wrongModeNudge
-                  ? 'border-amber-400/70 bg-amber-500/15 text-amber-100 ring-2 ring-amber-400/30'
-                  : 'border-indigo-500/45 bg-indigo-500/12 text-indigo-100'
-              }`}
-            >
-              <div className="flex items-start gap-2.5 text-xs">
-                {wrongModeNudge ? (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                ) : (
-                  <Piano className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />
-                )}
-                <div className="space-y-0.5">
-                  <div className="font-bold">
-                    {wrongModeNudge
-                      ? 'Typing is paused — this card asks you to Play on Piano!'
-                      : 'Switched to Play on Piano mode'}
-                  </div>
-                  <p className="opacity-85">
-                    QWERTY piano keys are paused so you don&apos;t accidentally type a note letter as
-                    a wrong key. Press <kbd className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd> or click{' '}
-                    <strong>Ready to Play</strong> (or click any key / play USB MIDI directly).
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={armPiano}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-400"
-              >
-                <Piano className="h-3.5 w-3.5" />
-                Ready to Play
-                <kbd className="rounded bg-indigo-700/80 px-1.5 py-0.5 font-mono text-[10px]">
-                  Enter
-                </kbd>
-              </button>
-            </div>
-          )}
-
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
             <div className="flex items-center gap-2">
               <Keyboard className="h-3.5 w-3.5 text-indigo-400" />
               <span>
                 {!pianoReady && status === 'answering'
                   ? 'QWERTY paused until ready · Click keys or use USB MIDI anytime'
-                  : 'Play on MIDI, QWERTY, or click the piano below'}
+                  : status !== 'answering' && revealedTargetMidis.size > 0
+                    ? 'Target keys highlighted in green below'
+                    : 'Play on MIDI, QWERTY, or click the piano below'}
               </span>
             </div>
 
@@ -884,7 +956,7 @@ export function StudyCard({
                   disabled={piano.octaveShift <= MIN_OCTAVE_SHIFT}
                   onClick={() => piano.shiftOctave(-1)}
                   title="Octave Down ([ or ←)"
-                  className="rounded p-1 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
+                  className="rounded p-0.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -896,7 +968,7 @@ export function StudyCard({
                   disabled={piano.octaveShift >= MAX_OCTAVE_SHIFT}
                   onClick={() => piano.shiftOctave(1)}
                   title="Octave Up (] or →)"
-                  className="rounded p-1 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
+                  className="rounded p-0.5 text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -905,7 +977,7 @@ export function StudyCard({
               <button
                 type="button"
                 onClick={() => piano.setLatchMode(!piano.latchMode)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-medium transition ${
                   piano.latchMode
                     ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                     : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
@@ -917,94 +989,137 @@ export function StudyCard({
             </div>
           </div>
 
-          <VirtualPiano
-            baseMidi={piano.baseMidi}
-            octaveShift={piano.octaveShift}
-            heldNotes={piano.heldNotes}
-            latchedNotes={piano.latchedNotes}
-            sustainedNotes={piano.sustainedNotes}
-            showQwertyLabels={true}
-            showAllNoteNames={false}
-            onPointerNoteOn={piano.pointerNoteOn}
-            onPointerNoteOff={piano.pointerNoteOff}
-          />
+          {/* Zero-layout-shift wrapper: keyboard lock renders as a centered floating popup over the piano */}
+          <div className="relative">
+            <VirtualPiano
+              baseMidi={piano.baseMidi}
+              octaveShift={piano.octaveShift}
+              heldNotes={piano.heldNotes}
+              latchedNotes={piano.latchedNotes}
+              sustainedNotes={piano.sustainedNotes}
+              highlightedNotes={revealedTargetMidis}
+              compact={true}
+              showQwertyLabels={true}
+              showAllNoteNames={false}
+              onPointerNoteOn={piano.pointerNoteOn}
+              onPointerNoteOff={piano.pointerNoteOff}
+            />
+
+            {status === 'answering' && !pianoReady && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-zinc-950/75 p-2 backdrop-blur-[2px]">
+                <div
+                  className={`flex max-w-md flex-col items-center gap-1.5 rounded-2xl border px-4 py-2.5 text-center shadow-2xl transition ${
+                    wrongModeNudge
+                      ? 'border-amber-400/80 bg-zinc-900/95 text-amber-100 ring-2 ring-amber-400/40'
+                      : 'border-indigo-500/50 bg-zinc-900/95 text-indigo-100 ring-1 ring-indigo-500/30'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold sm:text-sm">
+                    {wrongModeNudge ? (
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                    ) : (
+                      <Piano className="h-4 w-4 shrink-0 text-indigo-300" />
+                    )}
+                    <span>
+                      {wrongModeNudge
+                        ? 'Typing paused — Play on Piano mode!'
+                        : 'Switched to Play on Piano'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-snug text-zinc-300">
+                    QWERTY piano keys are locked so you don&apos;t accidentally type a note letter.
+                    USB MIDI works right away.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={armPiano}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-1 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:bg-indigo-400"
+                  >
+                    <Piano className="h-3.5 w-3.5" />
+                    Ready to Play
+                    <kbd className="rounded bg-indigo-700/80 px-1.5 py-0.5 font-mono text-[10px]">
+                      Enter
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Explanation + FSRS Rating Bar */}
+      {/* Compact Explanation + FSRS Rating Bar */}
       {status !== 'answering' && (
-        <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-950/75 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
+        <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/75 p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
               {status === 'correct' ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
               ) : (
-                <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               )}
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-zinc-100">
+              <div className="min-w-0 text-xs leading-snug text-zinc-300 sm:text-sm">
+                <span className="mr-2 font-semibold text-zinc-100">
                   {status === 'correct'
                     ? `Correct! ${card.expectedAnswer.canonicalText ?? ''}`
                     : `Answer: ${card.expectedAnswer.canonicalText ?? ''}`}
-                </div>
-                <p className="text-xs leading-relaxed text-zinc-300">{card.explanation}</p>
+                </span>
+                <span className="text-xs text-zinc-300">{card.explanation}</span>
               </div>
             </div>
 
-            {isAutoAdvancing && (
-              <button
-                type="button"
-                onClick={() => setAutoAdvanceCancelled(true)}
-                className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-              >
-                Auto-advancing as Good… (Cancel)
-              </button>
-            )}
-          </div>
-
-          {/* FSRS 4-Button Rating Bar */}
-          <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-              <span>How well did you recall this? (Press 1–4, or Enter for suggested)</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {isAutoAdvancing && (
+                <button
+                  type="button"
+                  onClick={() => setAutoAdvanceCancelled(true)}
+                  className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-300 hover:bg-zinc-800"
+                >
+                  Auto-advancing… (Cancel)
+                </button>
+              )}
               {resolvedMeta && (
-                <span className="font-mono text-zinc-500">
+                <span className="font-mono text-[11px] text-zinc-500">
                   {(resolvedMeta.responseTimeMs / 1000).toFixed(1)}s
                 </span>
               )}
             </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {ratingPreviews.map((preview) => {
-                const isSuggested = preview.rating === suggested;
-                const styles = RATING_STYLE[preview.rating];
+          {/* FSRS 4-Button Rating Bar */}
+          <div className="grid grid-cols-2 gap-2 border-t border-zinc-800/80 pt-2 sm:grid-cols-4">
+            {ratingPreviews.map((preview) => {
+              const isSuggested = preview.rating === suggested;
+              const styles = RATING_STYLE[preview.rating];
 
-                return (
-                  <button
-                    key={preview.rating}
-                    type="button"
-                    onClick={() => submitRating(preview.rating)}
-                    className={`relative flex flex-col items-center justify-center rounded-xl border px-3 py-2.5 transition ${
-                      isSuggested ? styles.suggested : styles.idle
-                    }`}
-                  >
+              return (
+                <button
+                  key={preview.rating}
+                  type="button"
+                  onClick={() => submitRating(preview.rating)}
+                  className={`relative flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition ${
+                    isSuggested ? styles.suggested : styles.idle
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-sm font-semibold">
+                    <kbd className="rounded bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
+                      {preview.rating}
+                    </kbd>
+                    <span>{preview.label}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     {isSuggested && (
-                      <span className="mb-0.5 rounded-full bg-white/15 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
-                        Suggested · Enter
+                      <span className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider sm:inline">
+                        Enter
                       </span>
                     )}
-                    <div className="flex items-center gap-1.5 text-sm font-semibold">
-                      <kbd className="rounded bg-black/25 px-1.5 py-0.5 font-mono text-[11px]">
-                        {preview.rating}
-                      </kbd>
-                      <span>{preview.label}</span>
-                    </div>
-                    <span className="mt-0.5 font-mono text-[11px] opacity-80">
+                    <span className="font-mono text-xs opacity-85">
                       {preview.intervalLabel}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

@@ -50,6 +50,14 @@ export function App() {
   const [sessionQueue, setSessionQueue] = useState<CardDefinition[] | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
   const [viewingSession, setViewingSession] = useState(false);
+  // Mount TheoryGuide on first visit so VexFlow never initializes inside display:none, then keep mounted
+  const [hasVisitedTheory, setHasVisitedTheory] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === 'theory' && !hasVisitedTheory) {
+      setHasVisitedTheory(true);
+    }
+  }, [activeTab, hasVisitedTheory]);
 
   // Single shared MIDI + QWERTY + Tone.js audio controller across all views
   const piano = usePianoInput();
@@ -235,18 +243,18 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:px-6 lg:px-8">
         {/* Shared Application Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-800/80 pb-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 ring-1 ring-indigo-500/30">
-              <Music className="h-5 w-5 text-indigo-400" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 ring-1 ring-indigo-500/30">
+              <Music className="h-4 w-4 text-indigo-400" />
             </div>
             <div>
               <h1 className="text-base font-bold tracking-tight text-zinc-50 leading-tight">
                 Musica
               </h1>
-              <p className="hidden text-[11px] text-zinc-400 lg:block">
+              <p className="hidden text-[11px] text-zinc-400 xl:block">
                 Music Theory SRS &amp; Piano Trainer
               </p>
             </div>
@@ -471,16 +479,18 @@ export function App() {
               <SightReadingSandbox piano={piano} isActive={!helpOpen} />
             )}
 
-            <div className={activeTab === 'theory' ? 'block' : 'hidden'}>
-              <TheoryGuide
-                isActive={activeTab === 'theory'}
-                hasActiveSession={Boolean(sessionQueue)}
-                onReturnToSession={() => {
-                  setViewingSession(true);
-                  setActiveTab('study');
-                }}
-              />
-            </div>
+            {hasVisitedTheory && (
+              <div className={activeTab === 'theory' ? 'block' : 'hidden'}>
+                <TheoryGuide
+                  isActive={activeTab === 'theory'}
+                  hasActiveSession={Boolean(sessionQueue)}
+                  onReturnToSession={() => {
+                    setViewingSession(true);
+                    setActiveTab('study');
+                  }}
+                />
+              </div>
+            )}
 
             {activeTab === 'sandbox' && <InputSandbox piano={piano} />}
           </>

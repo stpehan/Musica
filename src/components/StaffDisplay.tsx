@@ -190,9 +190,9 @@ export function StaffDisplay({
 
     const isGrand = clef === 'grand';
     const width = compact
-      ? Math.max(190, Math.min(280, 140 + events.length * 52))
+      ? Math.max(200, Math.min(360, 150 + events.length * 58))
       : Math.max(320, Math.min(540, 240 + events.length * 64));
-    const height = isGrand ? 250 : 145;
+    const height = isGrand ? 250 : 134;
 
     const renderer = new Renderer(container, Renderer.Backends.SVG);
     renderer.resize(width, height);
@@ -205,7 +205,7 @@ export function StaffDisplay({
 
     if (!isGrand) {
       const staveX = compact ? 12 : 20;
-      const staveY = 18;
+      const staveY = 12;
       const staveWidth = width - staveX * 2;
 
       const stave = new Stave(staveX, staveY, staveWidth);
@@ -321,21 +321,30 @@ export function StaffDisplay({
       }
     }
 
-    // Make the generated SVG cleanly responsive inside any card width without overflowing
+    // VexFlow 5's SVGContext.resize() writes a fixed pixel inline width onto the container div,
+    // which causes horizontal clipping (cutting off clefs and trailing notes) inside narrower cards.
+    // Reset container sizing and make the generated SVG cleanly responsive via viewBox.
+    container.style.width = '100%';
+    container.style.height = 'auto';
+
     const svg = container.querySelector('svg');
     if (svg) {
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
       svg.removeAttribute('width');
       svg.removeAttribute('height');
       svg.style.width = '100%';
       svg.style.maxWidth = `${width}px`;
       svg.style.height = 'auto';
+      svg.style.aspectRatio = `${width} / ${height}`;
       svg.style.display = 'block';
       svg.style.margin = '0 auto';
     }
 
     return () => {
       container.innerHTML = '';
+      container.style.width = '';
+      container.style.height = '';
     };
   }, [activeEventIndex, clef, compact, events, keySignature, timeSignature]);
 
@@ -348,11 +357,11 @@ export function StaffDisplay({
 
   return (
     <div
-      className={`flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-zinc-50 px-3 py-2.5 shadow-inner transition ${borderClasses} ${className}`}
+      className={`flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-zinc-50 px-3 py-1.5 shadow-inner transition ${borderClasses} ${className}`}
     >
       <div ref={containerRef} className="w-full min-w-0" />
       {caption && (
-        <div className="mt-1 border-t border-zinc-200/80 pt-1.5 text-center text-xs font-semibold tracking-tight text-zinc-700">
+        <div className="mt-0.5 border-t border-zinc-200/80 pt-1 text-center text-xs font-semibold tracking-tight text-zinc-700">
           {caption}
         </div>
       )}

@@ -123,13 +123,13 @@ export function StudySession({
     totalStepsEstimate > 0 ? Math.round((reviewedCount / totalStepsEstimate) * 100) : 100;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-2">
       {/* Session Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-1.5">
         <button
           type="button"
           onClick={() => void (currentItem ? onPauseToDashboard() : onFinishToDashboard())}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Dashboard
@@ -157,7 +157,7 @@ export function StudySession({
         <button
           type="button"
           onClick={onOpenTheoryGuide}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-indigo-500/40 hover:text-indigo-200"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-indigo-500/40 hover:text-indigo-200"
         >
           <BookMarked className="h-3.5 w-3.5 text-indigo-400" />
           Theory Guide

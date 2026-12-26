@@ -132,10 +132,10 @@ export function MultiMeasureStaff({
       measureStepMaps[step.measureIndex]?.set(step.trebleEventIndex, step.stepIndex);
     }
 
-    const svgWidth = 860;
-    const systemHeight = isGrand ? 225 : 135;
+    const svgWidth = isGrand ? 1040 : 960;
+    const systemHeight = isGrand ? 184 : 106;
     const systemsCount = Math.ceil(piece.measures.length / 2);
-    const svgHeight = systemsCount * systemHeight + 28;
+    const svgHeight = systemsCount * systemHeight + 16;
 
     const renderer = new Renderer(container, Renderer.Backends.SVG);
     renderer.resize(svgWidth, svgHeight);
@@ -143,8 +143,8 @@ export function MultiMeasureStaff({
     context.setFillStyle('#18181b');
     context.setStrokeStyle('#18181b');
 
-    const marginLeft = isGrand ? 36 : 24;
-    const marginRight = 24;
+    const marginLeft = isGrand ? 36 : 20;
+    const marginRight = 20;
     const usableWidth = svgWidth - marginLeft - marginRight;
 
     // First bar on each line is slightly wider to accommodate clef + key signature + time signature
@@ -152,7 +152,7 @@ export function MultiMeasureStaff({
     const secondBarWidth = usableWidth - firstBarWidth;
 
     for (let sys = 0; sys < systemsCount; sys++) {
-      const yTop = 18 + sys * systemHeight;
+      const yTop = 4 + sys * systemHeight;
 
       for (let col = 0; col < 2; col++) {
         const mIdx = sys * 2 + col;
@@ -207,7 +207,7 @@ export function MultiMeasureStaff({
         } else {
           // Grand Staff system (Treble + Bass connected with Brace)
           const trebleStave = new Stave(x, yTop, w);
-          const bassStave = new Stave(x, yTop + 98, w);
+          const bassStave = new Stave(x, yTop + 82, w);
 
           if (isFirstBarOfSystem) {
             trebleStave.addClef('treble');
@@ -289,25 +289,34 @@ export function MultiMeasureStaff({
       }
     }
 
+    // VexFlow 5's SVGContext.resize() writes a fixed pixel inline width onto the container div;
+    // reset it so the SVG scales cleanly inside any card width without clipping clefs or barlines.
+    container.style.width = '100%';
+    container.style.height = 'auto';
+
     const svg = container.querySelector('svg');
     if (svg) {
       svg.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
       svg.removeAttribute('width');
       svg.removeAttribute('height');
       svg.style.width = '100%';
-      svg.style.maxWidth = `${svgWidth}px`;
+      svg.style.maxWidth = `${isGrand ? 820 : svgWidth}px`;
       svg.style.height = 'auto';
+      svg.style.aspectRatio = `${svgWidth} / ${svgHeight}`;
       svg.style.display = 'block';
       svg.style.margin = '0 auto';
     }
 
     return () => {
       container.innerHTML = '';
+      container.style.width = '';
+      container.style.height = '';
     };
   }, [activeStepIndex, completedStepCount, piece, showCursorColors]);
 
   return (
-    <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-zinc-200/90 bg-zinc-50 px-3 py-4 shadow-inner sm:px-5">
+    <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-zinc-200/90 bg-zinc-50 px-3 py-2 shadow-inner sm:px-4">
       <div ref={containerRef} className="w-full min-w-0" />
     </div>
   );

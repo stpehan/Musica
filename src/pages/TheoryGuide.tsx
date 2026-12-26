@@ -270,7 +270,7 @@ export function TheoryGuide({
       </div>
 
       {/* Desktop Sticky Left Chapter Menu */}
-      <aside className="hidden lg:sticky lg:top-5 lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:gap-4 lg:self-start lg:rounded-2xl lg:border lg:border-zinc-800/90 lg:bg-zinc-900/55 lg:p-4">
+      <aside className="hidden lg:sticky lg:top-5 lg:flex lg:w-56 lg:shrink-0 lg:flex-col lg:gap-4 lg:self-start lg:rounded-2xl lg:border lg:border-zinc-800/90 lg:bg-zinc-900/55 lg:p-3.5">
         <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-indigo-400" />

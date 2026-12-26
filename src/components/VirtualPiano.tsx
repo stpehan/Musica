@@ -14,6 +14,10 @@ export interface VirtualPianoProps {
   heldNotes: ReadonlySet<number>;
   latchedNotes: ReadonlySet<number>;
   sustainedNotes: ReadonlySet<number>;
+  /** Optional target answer notes to highlight (e.g. when revealing a note or chord flashcard) */
+  highlightedNotes?: ReadonlySet<number>;
+  /** Shorter vertical height so study flashcards fit comfortably on one screen */
+  compact?: boolean;
   showQwertyLabels: boolean;
   showAllNoteNames: boolean;
   onPointerNoteOn: (midi: number) => void;
@@ -36,6 +40,8 @@ export function VirtualPiano({
   heldNotes,
   latchedNotes,
   sustainedNotes,
+  highlightedNotes,
+  compact = false,
   showQwertyLabels,
   showAllNoteNames,
   onPointerNoteOn,
@@ -159,17 +165,26 @@ export function VirtualPiano({
       )}
 
       {/* Piano Frame */}
-      <div className="piano-no-select relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-2 pt-3 shadow-2xl shadow-black/60">
+      <div
+        className={`piano-no-select relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/60 ${
+          compact ? 'p-1.5 pt-1.5' : 'p-2 pt-3'
+        }`}
+      >
         {/* Subtle felt strip at top of keys */}
-        <div className="mb-0.5 h-1.5 w-full rounded-t-sm bg-gradient-to-r from-rose-950 via-rose-900/80 to-rose-950 opacity-85" />
+        <div
+          className={`mb-0.5 w-full rounded-t-sm bg-gradient-to-r from-rose-950 via-rose-900/80 to-rose-950 opacity-85 ${
+            compact ? 'h-1' : 'h-1.5'
+          }`}
+        />
 
-        <div className="relative h-56 w-full sm:h-64">
+        <div className={`relative w-full ${compact ? 'h-28 sm:h-[7.25rem]' : 'h-56 sm:h-64'}`}>
           {/* White Keys */}
           <div className="flex h-full w-full">
             {whiteKeys.map((key) => {
               const isHeld = heldNotes.has(key.midi);
               const isLatched = latchedNotes.has(key.midi);
               const isSustained = sustainedNotes.has(key.midi);
+              const isHighlighted = Boolean(highlightedNotes?.has(key.midi));
               const isC = key.midi % 12 === 0;
 
               let keyClasses =
@@ -177,6 +192,9 @@ export function VirtualPiano({
               if (isHeld) {
                 keyClasses =
                   'bg-gradient-to-b from-indigo-400 to-indigo-500 border-indigo-400 text-white translate-y-[2px] shadow-inner';
+              } else if (isHighlighted) {
+                keyClasses =
+                  'bg-gradient-to-b from-emerald-300 via-emerald-300 to-emerald-400 border-emerald-500 text-zinc-950 shadow-inner ring-1 ring-inset ring-emerald-500/60';
               } else if (isLatched) {
                 keyClasses =
                   'bg-gradient-to-b from-emerald-400 to-emerald-500 border-emerald-400 text-zinc-950 translate-y-[1px]';
@@ -193,14 +211,16 @@ export function VirtualPiano({
                   onPointerDown={(e) => handleKeyPointerDown(key.midi, e)}
                   onPointerEnter={() => handleKeyPointerEnter(key.midi)}
                   style={{ width: `${whiteKeyWidthPct}%` }}
-                  className={`relative flex h-full flex-col items-center justify-end rounded-b-lg border-r border-b border-l pb-2.5 transition-[background-color,transform] duration-75 focus:outline-none ${keyClasses}`}
+                  className={`relative flex h-full flex-col items-center justify-end rounded-b-lg border-r border-b border-l transition-[background-color,transform] duration-75 focus:outline-none ${
+                    compact ? 'pb-1.5' : 'pb-2.5'
+                  } ${keyClasses}`}
                 >
                   {showQwertyLabels && key.qwertyLabel && (
                     <span
-                      className={`mb-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded px-1 font-mono text-[11px] font-semibold ${
+                      className={`${compact ? 'mb-1 h-4 min-w-4 text-[10px]' : 'mb-1.5 h-5 min-w-5 text-[11px]'} inline-flex items-center justify-center rounded px-1 font-mono font-semibold ${
                         isHeld
                           ? 'bg-white/25 text-white'
-                          : isLatched
+                          : isHighlighted || isLatched
                             ? 'bg-zinc-950/20 text-zinc-950'
                             : 'bg-zinc-200/90 text-zinc-600'
                       }`}
@@ -209,13 +229,13 @@ export function VirtualPiano({
                     </span>
                   )}
 
-                  {(showAllNoteNames || isC || isHeld || isLatched) && (
+                  {(showAllNoteNames || isC || isHeld || isLatched || isHighlighted) && (
                     <span
-                      className={`text-[11px] font-medium tracking-tight ${
+                      className={`${compact ? 'text-[10px]' : 'text-[11px]'} font-medium tracking-tight ${
                         isHeld
                           ? 'text-indigo-50'
-                          : isLatched
-                            ? 'text-zinc-950 font-semibold'
+                          : isHighlighted || isLatched
+                            ? 'font-bold text-zinc-950'
                             : isC
                               ? 'font-bold text-zinc-900'
                               : 'text-zinc-500'
@@ -234,6 +254,7 @@ export function VirtualPiano({
             const isHeld = heldNotes.has(key.midi);
             const isLatched = latchedNotes.has(key.midi);
             const isSustained = sustainedNotes.has(key.midi);
+            const isHighlighted = Boolean(highlightedNotes?.has(key.midi));
 
             // Place black key straddling the right border of its preceding white key
             const leftPct = (key.whiteIndex + 1) * whiteKeyWidthPct - blackKeyWidthPct / 2;
@@ -243,6 +264,9 @@ export function VirtualPiano({
             if (isHeld) {
               keyClasses =
                 'bg-gradient-to-b from-indigo-500 to-indigo-600 border-indigo-300 text-white translate-y-[2px] shadow-md shadow-indigo-500/40';
+            } else if (isHighlighted) {
+              keyClasses =
+                'bg-gradient-to-b from-emerald-400 to-emerald-600 border-emerald-200 text-zinc-950 shadow-md shadow-emerald-500/40 ring-1 ring-emerald-300';
             } else if (isLatched) {
               keyClasses =
                 'bg-gradient-to-b from-emerald-500 to-emerald-600 border-emerald-300 text-zinc-950 translate-y-[1px] shadow-md shadow-emerald-500/40';
@@ -262,14 +286,16 @@ export function VirtualPiano({
                   left: `${leftPct}%`,
                   width: `${blackKeyWidthPct}%`,
                 }}
-                className={`absolute top-0 z-10 flex h-[60%] flex-col items-center justify-end rounded-b-md border-x border-b pb-2 transition-[background-color,transform] duration-75 focus:outline-none ${keyClasses}`}
+                className={`absolute top-0 z-10 flex h-[60%] flex-col items-center justify-end rounded-b-md border-x border-b transition-[background-color,transform] duration-75 focus:outline-none ${
+                  compact ? 'pb-1' : 'pb-2'
+                } ${keyClasses}`}
               >
                 {showQwertyLabels && key.qwertyLabel && (
                   <span
-                    className={`mb-1 inline-flex h-4 min-w-4 items-center justify-center rounded px-0.5 font-mono text-[10px] font-semibold ${
+                    className={`${compact ? 'mb-0.5 h-3.5 min-w-3.5 text-[9px]' : 'mb-1 h-4 min-w-4 text-[10px]'} inline-flex items-center justify-center rounded px-0.5 font-mono font-semibold ${
                       isHeld
                         ? 'bg-white/25 text-white'
-                        : isLatched
+                        : isHighlighted || isLatched
                           ? 'bg-zinc-950/25 text-zinc-950'
                           : 'bg-zinc-800 text-zinc-400'
                     }`}
@@ -277,13 +303,13 @@ export function VirtualPiano({
                     {key.qwertyLabel}
                   </span>
                 )}
-                {(showAllNoteNames || isHeld || isLatched) && (
+                {(showAllNoteNames || isHeld || isLatched || isHighlighted) && (
                   <span
                     className={`text-[9px] font-medium leading-none ${
                       isHeld
                         ? 'text-indigo-50'
-                        : isLatched
-                          ? 'text-zinc-950 font-semibold'
+                        : isHighlighted || isLatched
+                          ? 'font-bold text-zinc-950'
                           : 'text-zinc-400'
                     }`}
                   >

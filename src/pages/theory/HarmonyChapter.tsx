@@ -492,7 +492,7 @@ export function ProgressionsInversionsLesson() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           {[
             {
               title: 'ii – V – I (Jazz & Pop Turnaround)',
@@ -581,7 +581,7 @@ export function ProgressionsInversionsLesson() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
           {[
             {
               title: 'Root Position · C',
@@ -649,7 +649,7 @@ export function ProgressionsInversionsLesson() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
           {[
             {
               symbol: 'Cmaj7',

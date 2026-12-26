@@ -213,52 +213,50 @@ export function IntervalsTheoryLesson() {
         </p>
       </div>
 
-      {/* Step 1 + Step 2 */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-          <div className="space-y-2">
-            <h3 className="text-sm font-bold text-indigo-300">
-              Step 1: The Number (2nd, 3rd, 4th, 5th…) = Count Letter Names
-            </h3>
-            <p className="text-xs leading-relaxed text-zinc-300">
-              Start on the lower note as <strong>1</strong> and count every letter name up to the
-              higher note (ignoring sharps/flats for this step):
-            </p>
+      {/* Step 1 + Step 2 stacked cleanly so neither card has awkward empty space */}
+      <div className="space-y-4">
+        <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+          <h3 className="text-sm font-bold text-indigo-300">
+            Step 1: The Number (2nd, 3rd, 4th, 5th…) = Count Letter Names
+          </h3>
+          <p className="text-xs leading-relaxed text-zinc-300">
+            Start on the lower note as <strong>1</strong> and count every letter name up to the
+            higher note (ignoring sharps/flats for this step):
+          </p>
 
-            <div className="flex flex-wrap gap-1.5 pt-1 font-mono text-xs">
-              {[
-                ['1', 'C', 'Unison'],
-                ['2', 'D', '2nd'],
-                ['3', 'E', '3rd'],
-                ['4', 'F', '4th'],
-                ['5', 'G', '5th'],
-                ['6', 'A', '6th'],
-                ['7', 'B', '7th'],
-                ['8', 'C', 'Octave'],
-              ].map(([num, letter, ord]) => (
-                <div
-                  key={`${num}-${letter}`}
-                  className="flex flex-col items-center rounded-lg border border-zinc-700/80 bg-zinc-950 px-2.5 py-1.5"
-                >
-                  <span className="text-[10px] font-bold text-indigo-400">{ord}</span>
-                  <span className="text-sm font-bold text-zinc-100">{letter}</span>
-                  <span className="text-[10px] text-zinc-500">#{num}</span>
-                </div>
-              ))}
-            </div>
-
-            <p className="text-xs leading-relaxed text-zinc-400">
-              Example: <Note>C</Note> → <Note>E</Note> spans 3 letters (<Note>C</Note>–
-              <Note>D</Note>–<Note>E</Note>) = a <strong className="text-zinc-200">3rd</strong>.{' '}
-              <Note>C</Note> → <Note>E♭</Note> also spans 3 letters (<Note>C</Note>–<Note>D</Note>–
-              <Note>E</Note>) = still a <strong className="text-zinc-200">3rd</strong>! To tell them
-              apart, we need Step 2.
-            </p>
+          <div className="grid grid-cols-4 gap-2 pt-0.5 font-mono text-xs sm:grid-cols-8">
+            {[
+              ['1', 'C', 'Unison'],
+              ['2', 'D', '2nd'],
+              ['3', 'E', '3rd'],
+              ['4', 'F', '4th'],
+              ['5', 'G', '5th'],
+              ['6', 'A', '6th'],
+              ['7', 'B', '7th'],
+              ['8', 'C', 'Octave'],
+            ].map(([num, letter, ord]) => (
+              <div
+                key={`${num}-${letter}`}
+                className="flex flex-col items-center rounded-lg border border-zinc-700/80 bg-zinc-950 px-2 py-1.5"
+              >
+                <span className="text-[10px] font-bold text-indigo-400">{ord}</span>
+                <span className="text-sm font-bold text-zinc-100">{letter}</span>
+                <span className="text-[10px] text-zinc-500">#{num}</span>
+              </div>
+            ))}
           </div>
+
+          <p className="text-xs leading-relaxed text-zinc-400">
+            Example: <Note>C</Note> → <Note>E</Note> spans 3 letters (<Note>C</Note>–<Note>D</Note>–
+            <Note>E</Note>) = a <strong className="text-zinc-200">3rd</strong>. <Note>C</Note> →{' '}
+            <Note>E♭</Note> also spans 3 letters (<Note>C</Note>–<Note>D</Note>–<Note>E</Note>) =
+            still a <strong className="text-zinc-200">3rd</strong>! To tell them apart, we need Step
+            2.
+          </p>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-          <div className="space-y-2.5">
+        <div className="space-y-3.5 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+          <div className="space-y-1.5">
             <h3 className="text-sm font-bold text-sky-300">
               Step 2: The Quality (Major, Minor, Perfect) = Exact Semitone Size
             </h3>
@@ -268,42 +266,84 @@ export function IntervalsTheoryLesson() {
               <strong className="text-violet-300">Minor (m) = &ldquo;smaller&rdquo;</strong>{' '}
               (always <strong>1 semitone narrower</strong> than Major).
             </p>
-            <div className="space-y-2 text-xs">
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
-                <div className="font-bold text-sky-200">
-                  Major (M) &amp; Minor (m) — used for 2nds, 3rds, 6ths, and 7ths
-                </div>
-                <p className="mt-1 leading-relaxed text-zinc-300">
-                  These four intervals come in <strong>two standard sizes</strong>: the wider{' '}
-                  <strong>Major (M)</strong> version (which naturally occurs in a Major scale from
-                  the root, e.g., <Note>C</Note> → <Note>E</Note> = 4 semitones) and the 1-semitone
-                  smaller <strong>Minor (m)</strong> version (<Note>C</Note> → <Note>E♭</Note> = 3
-                  semitones).
-                </p>
-              </div>
+          </div>
 
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                <div className="font-bold text-emerald-200">
-                  Perfect (P) — used for Unisons (1), 4ths, 5ths, and Octaves (8)
-                </div>
-                <p className="mt-1 leading-relaxed text-zinc-300">
-                  There is <em>no</em> &ldquo;Major 5th&rdquo; or &ldquo;Minor 4th&rdquo;! 4ths,
-                  5ths, and Octaves have pure, open sound-wave ratios that feel neither happy nor
-                  sad—just stable and resonant—so they have{' '}
-                  <strong>one standard &ldquo;Perfect&rdquo; size</strong> (<code>P4</code> = 5,{' '}
-                  <code>P5</code> = 7, <code>P8</code> = 12 semitones).{' '}
-                  <span className="text-zinc-400">
-                    (Shrinking or stretching a Perfect interval by 1 semitone makes it{' '}
-                    <em>diminished</em> or <em>augmented</em>, like the 6-semitone Tritone.)
-                  </span>
-                </p>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-xs">
+              <div className="font-bold text-sky-200">
+                Major (M) &amp; Minor (m) — 2nds, 3rds, 6ths, and 7ths
               </div>
+              <p className="mt-1.5 leading-relaxed text-zinc-300">
+                These four intervals come in <strong>two standard sizes</strong>: the wider{' '}
+                <strong>Major (M)</strong> version (which naturally occurs in a Major scale from the
+                root, e.g., <Note>C</Note> → <Note>E</Note> = 4 semitones) and the 1-semitone
+                smaller <strong>Minor (m)</strong> version (<Note>C</Note> → <Note>E♭</Note> = 3
+                semitones).
+              </p>
             </div>
+
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs">
+              <div className="font-bold text-emerald-200">
+                Why &ldquo;Perfect&rdquo; (P)? — Unisons (1), 4ths, 5ths, and Octaves (8)
+              </div>
+              <p className="mt-1.5 leading-relaxed text-zinc-300">
+                There is <em>no</em> &ldquo;Major 5th&rdquo; or &ldquo;Minor 4th&rdquo;! Why are
+                they called <strong>Perfect</strong>? Because of sound-wave physics: an Octave
+                vibrates in a pure <strong>2:1</strong> ratio, a 5th in <strong>3:2</strong>, and a
+                4th in <strong>4:3</strong>. They blend so cleanly—sounding open and stable rather
+                than &ldquo;happy&rdquo; or &ldquo;sad&rdquo;—that early theorists named them{' '}
+                <em>perfect consonances</em> with one standard size (<code>P4</code> = 5,{' '}
+                <code>P5</code> = 7, <code>P8</code> = 12 semitones).
+              </p>
+            </div>
+          </div>
+
+          {/* Clear breakdown of Diminished, Augmented & The Tritone */}
+          <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/8 p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-amber-200">
+                Bonus Terms You&apos;ll See: Diminished, Augmented &amp; The Tritone
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await pianoAudio.unlock();
+                  pianoAudio.playArpeggio([60, 66], 0.35, '2n');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Hear Tritone (C → F♯ · 6 semi)
+              </button>
+            </div>
+            <ul className="space-y-1 leading-relaxed text-zinc-300">
+              <li>
+                • <strong className="text-amber-200">Diminished (dim)</strong> simply means{' '}
+                <strong>&ldquo;shrunk by 1 half step.&rdquo;</strong> Shrink a <code>P5</code> (7 →
+                6 semitones) to get a <em>diminished 5th</em>. A <strong>diminished chord</strong>{' '}
+                stacks two minor 3rds (<Note>B</Note>–<Note>D</Note>–<Note>F</Note>) so its outer
+                5th is shrunk to 6 semitones, creating spooky tension.
+              </li>
+              <li>
+                • <strong className="text-amber-200">Augmented (aug)</strong> simply means{' '}
+                <strong>&ldquo;stretched by 1 half step.&rdquo;</strong> Stretch a <code>P4</code>{' '}
+                (5 → 6 semitones) to get an <em>augmented 4th</em>. An{' '}
+                <strong>augmented chord</strong> stacks two major 3rds (<Note>C</Note>–
+                <Note>E</Note>–<Note>G♯</Note>) so its outer 5th stretches to 8 semitones, sounding
+                dreamy and unsettled.
+              </li>
+              <li>
+                • <strong className="text-amber-200">Tritone (TT · 6 semitones)</strong> = literally{' '}
+                <em>&ldquo;three whole tones&rdquo;</em> (3 × 2 = 6 semitones, e.g. <Note>C</Note> →{' '}
+                <Note>F♯</Note>). It sits dead-center between <code>P4</code> (5) and{' '}
+                <code>P5</code> (7)—so both a diminished 5th and an augmented 4th are tritones!
+              </li>
+            </ul>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
             <span className="text-[11px] font-medium text-zinc-400">
-              Hear the 1-semitone difference:
+              Hear the 1-semitone difference between Minor &amp; Major:
             </span>
             <div className="flex flex-wrap gap-2">
               <button
@@ -535,54 +575,52 @@ export function MajorMinorScalesLesson() {
 
       {/* Interactive Visual Scale Recipe + Piano Keyboard */}
       <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h3 className="text-sm font-bold text-zinc-100">
-                Interactive Scale Formula &amp; Piano Explorer
-              </h3>
-              <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleSelectScaleMode('major')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    selectedScaleMode === 'major'
-                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/50'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Major (Bright)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectScaleMode('minor')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    selectedScaleMode === 'minor'
-                      ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/50'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Natural Minor (Moody)
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 font-sans font-bold text-sky-200">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-sky-500 text-xs font-extrabold text-zinc-950">
-                  W
-                </span>
-                Whole Step = 2 keys (skip 1)
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/55 bg-amber-500/20 px-2.5 py-1 font-sans font-bold text-amber-200">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-amber-400 text-xs font-extrabold text-zinc-950">
-                  H
-                </span>
-                Half Step = 1 key (neighbor)
-              </span>
-            </div>
+        {/* Prominent Major / Natural Minor Switch + Compact W/H Legend */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-3.5">
+          <div className="inline-flex rounded-xl border border-zinc-700/80 bg-zinc-950 p-1 shadow-inner">
+            <button
+              type="button"
+              onClick={() => handleSelectScaleMode('major')}
+              className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
+                selectedScaleMode === 'major'
+                  ? 'bg-sky-500/25 text-sky-100 ring-1 ring-sky-400/60 shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Major Scale <span className="font-normal opacity-80">(Bright)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectScaleMode('minor')}
+              className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
+                selectedScaleMode === 'minor'
+                  ? 'bg-violet-500/25 text-violet-100 ring-1 ring-violet-400/60 shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Natural Minor <span className="font-normal opacity-80">(Moody)</span>
+            </button>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-sky-500 text-[10px] font-black text-zinc-950">
+                W
+              </span>
+              Whole = 2 keys (skip 1)
+            </span>
+            <span className="text-zinc-700">·</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-amber-400 text-[10px] font-black text-zinc-950">
+                H
+              </span>
+              Half = 1 key (neighbor)
+            </span>
+          </div>
+        </div>
+
+        {/* Scale Key Picker + Hear Scale */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {modeOptions.map((opt) => (
               <button
@@ -600,15 +638,15 @@ export function MajorMinorScalesLesson() {
                 {opt.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => void playMelody([...activeScale.notes], 120)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
-            >
-              <Play className="h-3 w-3 fill-current" />
-              Hear Scale
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => void playMelody([...activeScale.notes], 120)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            Hear Scale
+          </button>
         </div>
 
         {/* Compact High-Contrast Step Diagram (4×2 on narrow panes, 1 row on desktop) */}
@@ -938,7 +976,7 @@ export function KeySignaturesLesson() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
             {[
               {
                 keySig: 'G',
@@ -1017,7 +1055,7 @@ export function KeySignaturesLesson() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
             {[
               {
                 keySig: 'F',

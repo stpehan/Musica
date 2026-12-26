@@ -130,7 +130,7 @@ export function BasicsLesson() {
             Every piece of sheet music is built from these four visual symbols:
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4">
             <div>
               <div className="text-sm font-bold text-sky-300">1. The Staff</div>
@@ -231,7 +231,7 @@ export function StaffClefsLesson() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           {/* G Clef (Treble) */}
           <div className="flex flex-col justify-between gap-3 rounded-xl border border-sky-500/30 bg-zinc-950/70 p-4">
             <div className="flex items-start justify-between gap-2">
@@ -487,8 +487,8 @@ export function StaffClefsLesson() {
       </div>
 
       {/* Middle C Bridge */}
-      <div className="grid grid-cols-1 items-center gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5 md:grid-cols-3">
-        <div className="space-y-2 md:col-span-1">
+      <div className="grid grid-cols-1 items-center gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5 xl:grid-cols-3">
+        <div className="space-y-2 xl:col-span-1">
           <h3 className="text-sm font-bold text-emerald-300">
             Middle C (C4): One Note, Two Ways to Write It
           </h3>

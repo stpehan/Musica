@@ -222,39 +222,39 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
   const completedVisualCount = isPlayingRefAudio ? 0 : completedCount;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-2.5">
       {/* Level & Options Toolbar */}
-      <section className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
+      <section className="space-y-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-100">
               <Music2 className="h-4 w-4 text-indigo-400" />
               Sight-Reading Sandbox
             </div>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              Practice reading fresh 4-bar sheet music at your own pace—no stressful timers.
+            <p className="hidden text-xs text-zinc-400 md:block">
+              Fresh 4-bar sheet music at your own pace—no timers.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setWaitMode((w) => !w)}
               title="When ON, highlights the next note and waits patiently until you play it (ignores timing/speed)"
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                 waitMode
                   ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-200'
                   : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <Target className="h-3.5 w-3.5" />
-              Wait-Mode Cursor {waitMode ? 'ON' : 'OFF'}
+              Wait-Mode {waitMode ? 'ON' : 'OFF'}
             </button>
 
             <button
               type="button"
               onClick={() => setShowPiano((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
             >
               {showPiano ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {showPiano ? 'Hide Piano' : 'Show Piano'}
@@ -263,7 +263,7 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
         </div>
 
         {/* 4 Difficulty Level Cards */}
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
           {LEVEL_SPECS.map((spec) => {
             const active = level === spec.level;
             return (
@@ -276,21 +276,21 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
                   if (spec.level <= 2) setKeyPref('random');
                   createNewPiece(spec.level, clefPref, nextKey);
                 }}
-                className={`flex flex-col rounded-xl border px-3.5 py-2.5 text-left transition ${
+                className={`flex flex-col rounded-xl border px-3 py-1.5 text-left transition ${
                   active
                     ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100'
                     : 'border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700'
                 }`}
               >
-                <span className="text-xs font-bold">{spec.label}</span>
-                <span className="mt-0.5 text-[11px] text-zinc-400">{spec.sub}</span>
+                <span className="text-xs font-bold leading-tight">{spec.label}</span>
+                <span className="text-[11px] leading-tight text-zinc-400">{spec.sub}</span>
               </button>
             );
           })}
         </div>
 
         {/* Sub-options & Playback Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/80 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-2">
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Clef selector for Lv.2 and Lv.3 */}
             {(level === 2 || level === 3) && (
@@ -418,9 +418,9 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
 
       {/* Completion Banner (Wait-Mode) */}
       {isPieceComplete && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3.5">
-          <div className="flex items-center gap-2.5 text-sm font-semibold text-emerald-200">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200 sm:text-sm">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
             <span>
               Nice sight-reading! Completed all {piece.playableSteps.length} notes in {piece.keyLabel}.
             </span>
@@ -429,14 +429,14 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
             <button
               type="button"
               onClick={restartPiece}
-              className="rounded-xl border border-emerald-500/35 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/15"
+              className="rounded-lg border border-emerald-500/35 bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/15"
             >
               Play Again
             </button>
             <button
               type="button"
               onClick={() => createNewPiece()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
             >
               Next Piece
               <kbd className="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd>
@@ -453,6 +453,7 @@ export function SightReadingSandbox({ piano, isActive }: SightReadingSandboxProp
           heldNotes={piano.heldNotes}
           latchedNotes={piano.latchedNotes}
           sustainedNotes={piano.sustainedNotes}
+          compact={true}
           showQwertyLabels={true}
           showAllNoteNames={false}
           onPointerNoteOn={piano.pointerNoteOn}
