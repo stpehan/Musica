@@ -1,6 +1,6 @@
 # Musica — Architecture & Implementation Blueprint (v3)
 
-> **Status:** **Phase 1 (Milestones 1–4 + Polish) Complete** and pushed to [stpehan/Musica](https://github.com/stpehan/Musica). Includes 131 flashcards across 9 Learning Topics organized into 4 collapsible skill pillars, a 7-lesson interactive Theory Guide, real Salamander Grand Piano audio, Web MIDI + FL-Studio QWERTY + Chord Latch input, `ts-fsrs` + Dexie.js local persistence, zero-install `serve.mjs` launcher, and offline PWA caching.
+> **Status:** **Phase 1 (Milestones 1–4) + Phase 2 Milestones 5 & 6 Complete** on [stpehan/Musica](https://github.com/stpehan/Musica). Includes 238 flashcards across 14 Learning Topics organized into 4 collapsible skill pillars, a 4-level Sight-Reading Sandbox, a 7-lesson interactive Theory Guide (with Major/Natural Minor piano visualizer, inversions & 7th chords), real Salamander Grand Piano audio, Web MIDI + FL-Studio QWERTY + Chord Latch input, `ts-fsrs` + Dexie.js local persistence, zero-install `serve.mjs` launcher, GitHub Pages deployment, and offline PWA caching.
 
 ---
 
@@ -120,25 +120,20 @@ music-theory-srs/
 
 Planned around bridging isolated flashcard recall into **real sight-reading, musical phrasing, and relative-pitch ear training**:
 
-### Milestone 5 — Sight-Reading Sandbox & Melody Flashcards
-* **Sight-Reading Sandbox (New Tab or Sandbox Mode):**
-  * Multi-measure (4–8 bar) VexFlow sheet music generator with selectable difficulty tiers:
-    * *Level 1:* 5-finger Treble (`C4–G4`), quarter & half notes in C Major.
-    * *Level 2:* Full Treble or Bass clef, eighth notes, dotted halves, ties.
-    * *Level 3:* Key signatures (`G, F, D, Bb` Major) + simple melodic skips.
-    * *Level 4:* Easy Grand Staff (right-hand melody + simple left-hand bass/chords).
-  * Includes **New Piece** generator, **Play Reference Audio** with BPM slider, and an **optional "Wait-Mode" Pitch Cursor** (highlights the current note and advances whenever you play the right pitch—zero stressful rhythm timing penalty, toggleable off for pure free reading).
-* **Melody Flashcards (`Reading & Notation`):**
-  * Short 3–5 note musical motifs rendered on the staff, played step-by-step via our existing `midiSequence` engine to train melodic contour reading (steps vs. skips) rather than isolated single-note spelling.
+### Milestone 5 — Sight-Reading Sandbox & Melody Flashcards *(Completed)*
+* **Sight-Reading Sandbox (`SightReadingSandbox.tsx`, `sightReadingGenerator.ts`, `MultiMeasureStaff.tsx`):**
+  * 4-level multi-measure VexFlow sheet music generator with New Piece, Reference Audio + BPM slider, and Wait-Mode Pitch Cursor.
+* **Melody Flashcards (`melody-reading`, 12 cards):**
+  * Short 4–5 note treble & bass motifs played step-by-step via `midiSequence`.
 
-### Milestone 6 — Expanded Chord Playing, Visual Intervals & Inversions
-* **No-Crutch Chord Playing (`Chords & Harmony`):**
-  * **Symbol-Only Play Cards:** Prompt shows only **`Am`** or **`D Major`** (no staff notes!) so you build the triad from keyboard/theory memory.
+### Milestone 6 — Expanded Chord Playing, Visual Intervals & Inversions *(Completed)*
+* **No-Crutch Chord Playing (`root-triads` + `expanded-triads`):**
+  * **Symbol-Only Play Cards (`chordPrompt`):** Shows only the chord symbol (e.g., `Am`, `E`, `B♭`, `Cmaj7`) with no staff while answering, revealing the staff on answer.
   * **Staff-Only Sight-Read Chord Cards:** Shows stacked notes without naming the chord in the prompt.
 * **Expanded Harmony Curriculum:**
-  * Remaining Major/Minor triads (`E, A, B, Bb, Eb, F#m, Bm, Gm, Fm`), **Chord Inversions** (1st & 2nd inversion for smooth voice leading), and **7th Chords** (`Cmaj7`, `G7`, `Dm7`, `Am7`).
-* **Visual Interval Reading (`Reading & Notation`):**
-  * Recognizing written 2nds, 3rds, 4ths, 5ths, and Octaves on the staff by shape/distance.
+  * Remaining Major/Minor triads (`expanded-triads`: `E, A, B, B♭, E♭, F♯m, Bm, Gm, Fm`, 27 cards), **Chord Inversions** (`chord-inversions`: 1st & 2nd inversions across `C, F, G, Am, Dm, Em` with `matchMode: 'inversion'` bass-note enforcement, 24 cards), and **7th Chords** (`seventh-chords`: `Cmaj7, Fmaj7, G7, C7, D7, Dm7, Am7, Em7`, 24 cards) plus Theory Guide Lesson 7 reference.
+* **Visual Interval Reading (`visual-intervals`, 12 cards):**
+  * Recognizing written 2nds, 3rds, 4ths, 5ths, 6ths, and Octaves on Treble & Bass staves by visual shape/distance.
 
 ### Milestone 7 — Relative-Pitch Ear Training (Approachable, No Perfect Pitch Needed)
 * **Melodic Call-and-Response ("Echo Play Back"):**

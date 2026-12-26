@@ -145,6 +145,13 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, helpOpen, viewingSession]);
 
+  // Reset scroll to top when switching to non-Theory views (TheoryGuide restores its own scroll)
+  useEffect(() => {
+    if (activeTab !== 'theory') {
+      window.scrollTo(0, 0);
+    }
+  }, [activeTab]);
+
   const effectiveNowMs = getEffectiveNowMs(settings);
 
   const queueSummary = useMemo(
@@ -464,15 +471,16 @@ export function App() {
               <SightReadingSandbox piano={piano} isActive={!helpOpen} />
             )}
 
-            {activeTab === 'theory' && (
+            <div className={activeTab === 'theory' ? 'block' : 'hidden'}>
               <TheoryGuide
+                isActive={activeTab === 'theory'}
                 hasActiveSession={Boolean(sessionQueue)}
                 onReturnToSession={() => {
                   setViewingSession(true);
                   setActiveTab('study');
                 }}
               />
-            )}
+            </div>
 
             {activeTab === 'sandbox' && <InputSandbox piano={piano} />}
           </>

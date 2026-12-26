@@ -65,7 +65,7 @@ export function evaluateMidiTarget(
     };
   }
 
-  // pitch_class_set / any_octave matching (ideal for triads and progressions)
+  // pitch_class_set / any_octave / inversion matching (ideal for triads, inversions, 7ths & progressions)
   const expectedChromas = new Set(expected.map((m) => ((m % 12) + 12) % 12));
   const actualChromas = new Set(activeMidis.map((m) => ((m % 12) + 12) % 12));
 
@@ -73,10 +73,33 @@ export function evaluateMidiTarget(
     return { status: 'waiting' };
   }
 
-  if (
+  const pitchClassesMatch =
     expectedChromas.size === actualChromas.size &&
-    Array.from(expectedChromas).every((c) => actualChromas.has(c))
-  ) {
+    Array.from(expectedChromas).every((c) => actualChromas.has(c));
+
+  if (pitchClassesMatch) {
+    if (mode === 'inversion') {
+      const expectedBass = Math.min(...expected);
+      const actualBass = Math.min(...activeMidis);
+      const expectedBassChroma = ((expectedBass % 12) + 12) % 12;
+      const actualBassChroma = ((actualBass % 12) + 12) % 12;
+
+      if (actualBassChroma !== expectedBassChroma) {
+        const expectedBassLetter = Midi.midiToNoteName(expectedBass, { sharps: true }).replace(
+          /\d+$/,
+          ''
+        );
+        const actualBassLetter = Midi.midiToNoteName(actualBass, { sharps: true }).replace(
+          /\d+$/,
+          ''
+        );
+        return {
+          status: 'incorrect',
+          hint: `Right chord notes, wrong bass note! You put ${actualBassLetter} on the bottom — put ${expectedBassLetter} as the lowest note for this inversion.`,
+        };
+      }
+    }
+
     return { status: 'correct' };
   }
 
@@ -128,6 +151,9 @@ function normalizeChordInput(raw: string): string {
     .replace(/♭/g, 'b')
     .replace(/\s+sharp\b/gi, '#')
     .replace(/\s+flat\b/gi, 'b')
+    .replace(/\s+(?:dominant|dom)\s*7\b/gi, '7')
+    .replace(/\s+(?:major|maj)\s*7\b/gi, 'maj7')
+    .replace(/\s+(?:minor|min)\s*7\b/gi, 'm7')
     .replace(/\s+major\b/gi, 'M')
     .replace(/\s+maj\b/gi, 'M')
     .replace(/\s+minor\b/gi, 'm')
@@ -198,9 +224,12 @@ export function evaluateTextAnswer(rawInput: string, card: CardDefinition): Text
       }
 
       if (expChroma === actChroma && !sameQuality) {
+        const isSeventh = parsedExpected.intervals.length >= 4;
         return {
           isCorrect: false,
-          feedbackHint: `Right root note (${parsedExpected.tonic}), wrong chord quality — check if the 3rd is Major or Minor!`,
+          feedbackHint: isSeventh
+            ? `Right root note (${parsedExpected.tonic}), wrong 7th quality — check if it is Major 7th (maj7), Dominant 7th (7), or Minor 7th (m7)!`
+            : `Right root note (${parsedExpected.tonic}), wrong chord quality — check if the 3rd is Major or Minor!`,
         };
       }
     }

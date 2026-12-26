@@ -557,6 +557,7 @@ export function StudyCard({
   const modeTheme = MODE_THEME[card.inputMode];
   const stateBadge = STATE_BADGE[progress?.state ?? 0] ?? STATE_BADGE[0];
   const isAudioOnlyHidden = Boolean(card.promptData.hideNotation && status === 'answering');
+  const isSymbolOnlyPrompt = Boolean(card.promptData.chordPrompt && status === 'answering');
   const rangeStartName = Midi.midiToNoteName(piano.baseMidi, { sharps: true });
   const rangeEndName = Midi.midiToNoteName(Math.min(127, piano.baseMidi + 28), { sharps: true });
   const isAutoAdvancing =
@@ -647,7 +648,7 @@ export function StudyCard({
         </h2>
       </div>
 
-      {/* Notation Stage OR Ear-Training Audio Prompt */}
+      {/* Notation Stage, Symbol-Only Chord Stage, OR Ear-Training Audio Prompt */}
       <div className="mx-auto w-full max-w-xl">
         {isAudioOnlyHidden ? (
           <button
@@ -665,6 +666,28 @@ export function StudyCard({
             </div>
             <p className="text-xs text-zinc-400">Notation stays hidden until you answer</p>
           </button>
+        ) : isSymbolOnlyPrompt && card.promptData.chordPrompt ? (
+          <div className="flex w-full flex-col items-center justify-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-gradient-to-b from-indigo-950/45 to-zinc-950 px-6 py-9 text-center shadow-inner">
+            {card.promptData.chordPrompt.badge && (
+              <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-200">
+                {card.promptData.chordPrompt.badge}
+              </span>
+            )}
+            <div className="font-sans text-5xl font-extrabold tracking-tight text-zinc-50 sm:text-6xl">
+              {card.promptData.chordPrompt.symbol}
+            </div>
+            {card.promptData.chordPrompt.subtitle && (
+              <p className="text-xs font-medium text-zinc-300">
+                {card.promptData.chordPrompt.subtitle}
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-zinc-500">
+              Build from keyboard memory — staff reveals after you answer
+              {(card.expectedAnswer.midiNotes?.length ?? 0) >= 4
+                ? ' · Tip: press Tab for Latch Mode on laptops'
+                : ''}
+            </p>
+          </div>
         ) : (
           <StaffDisplay
             clef={card.promptData.clef ?? 'treble'}
@@ -779,9 +802,11 @@ export function StudyCard({
             placeholder={
               card.module === 'progressions'
                 ? 'Type Roman numerals (e.g. ii - V - I)…'
-                : card.module === 'chords'
-                  ? 'Type chord symbol (e.g. C or Am)…'
-                  : 'Type note name (e.g. C or C4)…'
+                : card.subTopic === 'seventh-chords'
+                  ? 'Type 7th chord (e.g. Cmaj7, G7, Dm7)…'
+                  : card.module === 'chords'
+                    ? 'Type chord symbol (e.g. C, F#m, Bb)…'
+                    : 'Type note name (e.g. C or C4)…'
             }
             autoComplete="off"
             spellCheck={false}

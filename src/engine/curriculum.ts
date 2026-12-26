@@ -32,7 +32,7 @@ export const TOPIC_CATEGORY_CATALOG: readonly TopicCategoryInfo[] = [
   {
     id: 'notation',
     label: 'Reading & Notation',
-    description: 'Treble & bass staves, accidentals, and sight-reading fundamentals',
+    description: 'Treble & bass staves, accidentals, key signatures, intervals & melodies',
   },
   {
     id: 'rhythm',
@@ -42,7 +42,7 @@ export const TOPIC_CATEGORY_CATALOG: readonly TopicCategoryInfo[] = [
   {
     id: 'harmony',
     label: 'Chords & Harmony',
-    description: 'Major & minor triads and Roman numeral chord progressions',
+    description: 'Major & minor triads, inversions, 7th chords & Roman numeral progressions',
   },
   {
     id: 'ear',
@@ -76,7 +76,7 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     category: 'notation',
     level: 'beginner',
     label: 'Sharps & Flats',
-    description: 'Treble accidentals (F#, Bb, C#, Eb, G#)',
+    description: 'Treble accidentals (F♯, B♭, C♯, E♭, G♯)',
     defaultEnabled: false,
   },
   {
@@ -85,7 +85,16 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     category: 'notation',
     level: 'intermediate',
     label: 'Key Signatures & Scales',
-    description: 'Identify major key signatures (C, G, D, A, F, Bb, Eb) & play scales',
+    description: 'Identify major key signatures (C, G, D, A, F, B♭, E♭) & play scales',
+    defaultEnabled: false,
+  },
+  {
+    id: 'visual-intervals',
+    module: 'notation',
+    category: 'notation',
+    level: 'intermediate',
+    label: 'Visual Interval Reading',
+    description: 'Spot 2nds, 3rds, 4ths, 5ths, 6ths & Octaves on the staff by shape',
     defaultEnabled: false,
   },
   {
@@ -120,8 +129,17 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     module: 'chords',
     category: 'harmony',
     level: 'intermediate',
-    label: 'Major & Minor Triads',
-    description: 'Play, name & hear root-position chords (C, F, G, D, Am, Dm, Em, Cm)',
+    label: 'Core Major & Minor Triads',
+    description: 'Symbol-only, staff-only, naming & ear cards (C, F, G, D, Am, Dm, Em, Cm)',
+    defaultEnabled: false,
+  },
+  {
+    id: 'expanded-triads',
+    module: 'chords',
+    category: 'harmony',
+    level: 'intermediate',
+    label: 'All Major & Minor Triads',
+    description: 'Build from memory & sight-read E, A, B, B♭, E♭, F♯m, Bm, Gm & Fm',
     defaultEnabled: false,
   },
   {
@@ -131,6 +149,24 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     level: 'intermediate',
     label: 'Chord Progressions',
     description: 'Roman numeral analysis & playing ii–V–I, I–V–vi–IV, I–IV–V',
+    defaultEnabled: false,
+  },
+  {
+    id: 'chord-inversions',
+    module: 'chords',
+    category: 'harmony',
+    level: 'advanced',
+    label: 'Chord Inversions',
+    description: '1st & 2nd inversions for smooth voice leading (Play & Identify)',
+    defaultEnabled: false,
+  },
+  {
+    id: 'seventh-chords',
+    module: 'chords',
+    category: 'harmony',
+    level: 'advanced',
+    label: '7th Chords',
+    description: 'Major 7th, Dominant 7th & Minor 7th (Cmaj7, G7, Dm7, Am7 & more)',
     defaultEnabled: false,
   },
   {
@@ -167,8 +203,25 @@ export const TOPIC_PRESETS: readonly TopicPreset[] = [
   {
     id: 'harmony-focus',
     label: 'Chords & Keys',
-    description: 'Key signatures, triads, Roman numeral progressions & ear training',
-    subTopicIds: ['key-signatures', 'root-triads', 'common-progressions', 'ear-intervals'],
+    description: 'Key signatures, core triads, visual intervals & progressions',
+    subTopicIds: [
+      'key-signatures',
+      'visual-intervals',
+      'root-triads',
+      'common-progressions',
+      'ear-intervals',
+    ],
+  },
+  {
+    id: 'advanced-harmony',
+    label: 'Advanced Harmony',
+    description: 'All triads, 1st & 2nd inversions, 7th chords & progressions',
+    subTopicIds: [
+      'expanded-triads',
+      'chord-inversions',
+      'seventh-chords',
+      'common-progressions',
+    ],
   },
   {
     id: 'all-topics',
@@ -781,7 +834,7 @@ function createTriadCards(): CardDefinition[] {
       .filter((m): m is number => m !== null);
     const conceptId = `triad-${triad.symbol}`;
 
-    // Modality 1: Play the triad (any octave / voicing matching the pitch-class set)
+    // Modality 1: Staff-Only Sight-Read Chord (no chord name spoiler in the prompt!)
     cards.push({
       id: `triads-${triad.symbol}-play`,
       conceptId,
@@ -791,7 +844,7 @@ function createTriadCards(): CardDefinition[] {
       promptData: {
         clef: 'treble',
         events: [{ notes: [...triad.notes], duration: 'w' }],
-        label: `Play this ${triad.displayName} triad (${triad.symbol}) on your keyboard`,
+        label: 'Sight-read and play this stacked triad on your keyboard',
       },
       expectedAnswer: {
         midiNotes: midis,
@@ -801,7 +854,32 @@ function createTriadCards(): CardDefinition[] {
       explanation: `${triad.displayName} (${triad.symbol}): ${triad.formula}`,
     });
 
-    // Modality 2: Name the written triad
+    // Modality 2: Symbol-Only From-Memory Play (no staff notes while answering!)
+    cards.push({
+      id: `triads-${triad.symbol}-symbol-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'root-triads',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        chordPrompt: {
+          symbol: triad.symbol,
+          subtitle: `${triad.displayName} Triad`,
+          badge: 'From Memory · No Staff',
+        },
+        label: `Build the ${triad.displayName} triad on your keyboard`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${triad.displayName} (${triad.notes.join('–')})`,
+      },
+      explanation: `${triad.displayName} (${triad.symbol}): ${triad.formula}`,
+    });
+
+    // Modality 3: Name the written triad
     cards.push({
       id: `triads-${triad.symbol}-name`,
       conceptId,
@@ -821,7 +899,7 @@ function createTriadCards(): CardDefinition[] {
       explanation: `${triad.displayName} (${triad.symbol}): ${triad.formula}`,
     });
 
-    // Modality 3: Ear training — Major vs Minor quality
+    // Modality 4: Ear training — Major vs Minor quality
     cards.push({
       id: `triads-${triad.symbol}-ear`,
       conceptId,
@@ -848,6 +926,716 @@ function createTriadCards(): CardDefinition[] {
   }
 
   return cards;
+}
+
+const EXPANDED_TRIADS: readonly TriadSpec[] = [
+  {
+    symbol: 'E',
+    displayName: 'E Major',
+    quality: 'major',
+    notes: ['E4', 'G#4', 'B4'],
+    formula: 'E (root) + G♯ (Major 3rd, middle black key) + B (Perfect 5th).',
+  },
+  {
+    symbol: 'A',
+    displayName: 'A Major',
+    quality: 'major',
+    notes: ['A4', 'C#5', 'E5'],
+    formula: 'A (root) + C♯ (Major 3rd, middle black key) + E (Perfect 5th).',
+  },
+  {
+    symbol: 'B',
+    displayName: 'B Major',
+    quality: 'major',
+    notes: ['B3', 'D#4', 'F#4'],
+    formula: 'B (root) + D♯ (Major 3rd) + F♯ (Perfect 5th) — white root with two black keys.',
+  },
+  {
+    symbol: 'Bb',
+    displayName: 'B♭ Major',
+    quality: 'major',
+    notes: ['Bb3', 'D4', 'F4'],
+    formula: 'B♭ (black-key root) + D (Major 3rd) + F (Perfect 5th).',
+  },
+  {
+    symbol: 'Eb',
+    displayName: 'E♭ Major',
+    quality: 'major',
+    notes: ['Eb4', 'G4', 'Bb4'],
+    formula: 'E♭ (root) + G (white middle key, Major 3rd) + B♭ (Perfect 5th).',
+  },
+  {
+    symbol: 'F#m',
+    displayName: 'F♯ Minor',
+    quality: 'minor',
+    notes: ['F#4', 'A4', 'C#5'],
+    formula: 'F♯ (root) + A (white middle key, Minor 3rd) + C♯ (Perfect 5th).',
+  },
+  {
+    symbol: 'Bm',
+    displayName: 'B Minor',
+    quality: 'minor',
+    notes: ['B3', 'D4', 'F#4'],
+    formula: 'B (root) + D (Minor 3rd) + F♯ (Perfect 5th, raised top key).',
+  },
+  {
+    symbol: 'Gm',
+    displayName: 'G Minor',
+    quality: 'minor',
+    notes: ['G4', 'Bb4', 'D5'],
+    formula: 'G (root) + B♭ (Minor 3rd, middle black key) + D (Perfect 5th).',
+  },
+  {
+    symbol: 'Fm',
+    displayName: 'F Minor',
+    quality: 'minor',
+    notes: ['F4', 'Ab4', 'C5'],
+    formula: 'F (root) + A♭ (Minor 3rd, middle black key) + C (Perfect 5th).',
+  },
+];
+
+function createExpandedTriadCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const triad of EXPANDED_TRIADS) {
+    const midis = triad.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((m): m is number => m !== null);
+    const conceptId = `triad-${triad.symbol}`;
+    const prettySymbol = triad.symbol.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
+
+    // Modality 1: Symbol-Only From-Memory Play
+    cards.push({
+      id: `expanded-triad-${triad.symbol}-symbol-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'expanded-triads',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        chordPrompt: {
+          symbol: prettySymbol,
+          subtitle: `${triad.displayName} Triad`,
+          badge: 'From Memory · No Staff',
+        },
+        label: `Build the ${triad.displayName} triad on your keyboard`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${triad.displayName} (${triad.notes.join('–')})`,
+      },
+      explanation: `${triad.displayName} (${prettySymbol}): ${triad.formula}`,
+    });
+
+    // Modality 2: Staff-Only Sight-Read Play
+    cards.push({
+      id: `expanded-triad-${triad.symbol}-staff-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'expanded-triads',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        label: 'Sight-read and play this triad on your keyboard',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${triad.displayName} (${triad.notes.join('–')})`,
+      },
+      explanation: `${triad.displayName} (${prettySymbol}): ${triad.formula}`,
+    });
+
+    // Modality 3: Name the Written Triad
+    cards.push({
+      id: `expanded-triad-${triad.symbol}-name`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'expanded-triads',
+      inputMode: 'text',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...triad.notes], duration: 'w' }],
+        label: 'Name this triad (e.g., E, Bb, or F#m)',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText: triad.symbol,
+        textAliases: [triad.displayName, prettySymbol],
+      },
+      explanation: `${triad.displayName} (${prettySymbol}): ${triad.formula}`,
+    });
+  }
+
+  return cards;
+}
+
+interface InversionSpec {
+  id: string;
+  slashSymbol: string;
+  chordName: string;
+  inversionLabel: '1st Inversion' | '2nd Inversion';
+  bassNote: string;
+  notes: [string, string, string];
+  choices: string[];
+  correctChoice: string;
+  explanation: string;
+}
+
+const CHORD_INVERSIONS: readonly InversionSpec[] = [
+  {
+    id: 'C-1st',
+    slashSymbol: 'C/E',
+    chordName: 'C Major',
+    inversionLabel: '1st Inversion',
+    bassNote: 'E',
+    notes: ['E4', 'G4', 'C5'],
+    correctChoice: 'C Major — 1st Inversion (C/E)',
+    choices: [
+      'C Major — Root Position (C–E–G)',
+      'C Major — 1st Inversion (C/E)',
+      'C Major — 2nd Inversion (C/G)',
+      'E Minor — Root Position (E–G–B)',
+    ],
+    explanation: 'C Major 1st inversion moves the root C up to the top (E–G–C), putting the 3rd (E) in the bass and creating a 4th gap on top.',
+  },
+  {
+    id: 'C-2nd',
+    slashSymbol: 'C/G',
+    chordName: 'C Major',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'G',
+    notes: ['G3', 'C4', 'E4'],
+    correctChoice: 'C Major — 2nd Inversion (C/G)',
+    choices: [
+      'C Major — Root Position (C–E–G)',
+      'C Major — 1st Inversion (C/E)',
+      'C Major — 2nd Inversion (C/G)',
+      'G Major — Root Position (G–B–D)',
+    ],
+    explanation: 'C Major 2nd inversion puts the 5th (G) in the bass (G–C–E), placing the wider 4th interval at the bottom.',
+  },
+  {
+    id: 'F-1st',
+    slashSymbol: 'F/A',
+    chordName: 'F Major',
+    inversionLabel: '1st Inversion',
+    bassNote: 'A',
+    notes: ['A3', 'C4', 'F4'],
+    correctChoice: 'F Major — 1st Inversion (F/A)',
+    choices: [
+      'F Major — Root Position (F–A–C)',
+      'F Major — 1st Inversion (F/A)',
+      'F Major — 2nd Inversion (F/C)',
+      'A Minor — Root Position (A–C–E)',
+    ],
+    explanation: 'F Major 1st inversion puts the 3rd (A) in the bass (A–C–F), with the root F sitting on top.',
+  },
+  {
+    id: 'F-2nd',
+    slashSymbol: 'F/C',
+    chordName: 'F Major',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'C',
+    notes: ['C4', 'F4', 'A4'],
+    correctChoice: 'F Major — 2nd Inversion (F/C)',
+    choices: [
+      'F Major — Root Position (F–A–C)',
+      'F Major — 1st Inversion (F/A)',
+      'F Major — 2nd Inversion (F/C)',
+      'C Major — Root Position (C–E–G)',
+    ],
+    explanation: 'F Major 2nd inversion puts the 5th (C) in the bass (C–F–A)—great for smooth voice leading right from root-position C Major!',
+  },
+  {
+    id: 'G-1st',
+    slashSymbol: 'G/B',
+    chordName: 'G Major',
+    inversionLabel: '1st Inversion',
+    bassNote: 'B',
+    notes: ['B3', 'D4', 'G4'],
+    correctChoice: 'G Major — 1st Inversion (G/B)',
+    choices: [
+      'G Major — Root Position (G–B–D)',
+      'G Major — 1st Inversion (G/B)',
+      'G Major — 2nd Inversion (G/D)',
+      'B Minor — Root Position (B–D–F♯)',
+    ],
+    explanation: 'G Major 1st inversion puts the 3rd (B) in the bass (B–D–G), stepping smoothly right up into C Major!',
+  },
+  {
+    id: 'G-2nd',
+    slashSymbol: 'G/D',
+    chordName: 'G Major',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'D',
+    notes: ['D4', 'G4', 'B4'],
+    correctChoice: 'G Major — 2nd Inversion (G/D)',
+    choices: [
+      'G Major — Root Position (G–B–D)',
+      'G Major — 1st Inversion (G/B)',
+      'G Major — 2nd Inversion (G/D)',
+      'D Major — Root Position (D–F♯–A)',
+    ],
+    explanation: 'G Major 2nd inversion puts the 5th (D) in the bass (D–G–B), with the 4th interval D–G on the bottom.',
+  },
+  {
+    id: 'Am-1st',
+    slashSymbol: 'Am/C',
+    chordName: 'A Minor',
+    inversionLabel: '1st Inversion',
+    bassNote: 'C',
+    notes: ['C4', 'E4', 'A4'],
+    correctChoice: 'A Minor — 1st Inversion (Am/C)',
+    choices: [
+      'A Minor — Root Position (A–C–E)',
+      'A Minor — 1st Inversion (Am/C)',
+      'A Minor — 2nd Inversion (Am/E)',
+      'C Major — Root Position (C–E–G)',
+    ],
+    explanation: 'A Minor 1st inversion puts the 3rd (C) in the bass (C–E–A)—only one note away from root-position C Major (G → A)!',
+  },
+  {
+    id: 'Am-2nd',
+    slashSymbol: 'Am/E',
+    chordName: 'A Minor',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'E',
+    notes: ['E4', 'A4', 'C5'],
+    correctChoice: 'A Minor — 2nd Inversion (Am/E)',
+    choices: [
+      'A Minor — Root Position (A–C–E)',
+      'A Minor — 1st Inversion (Am/C)',
+      'A Minor — 2nd Inversion (Am/E)',
+      'E Minor — Root Position (E–G–B)',
+    ],
+    explanation: 'A Minor 2nd inversion puts the 5th (E) in the bass (E–A–C), with the 4th interval E–A at the bottom.',
+  },
+  {
+    id: 'Dm-1st',
+    slashSymbol: 'Dm/F',
+    chordName: 'D Minor',
+    inversionLabel: '1st Inversion',
+    bassNote: 'F',
+    notes: ['F4', 'A4', 'D5'],
+    correctChoice: 'D Minor — 1st Inversion (Dm/F)',
+    choices: [
+      'D Minor — Root Position (D–F–A)',
+      'D Minor — 1st Inversion (Dm/F)',
+      'D Minor — 2nd Inversion (Dm/A)',
+      'F Major — Root Position (F–A–C)',
+    ],
+    explanation: 'D Minor 1st inversion puts the 3rd (F) in the bass (F–A–D), with the root D raised to the top.',
+  },
+  {
+    id: 'Dm-2nd',
+    slashSymbol: 'Dm/A',
+    chordName: 'D Minor',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'A',
+    notes: ['A3', 'D4', 'F4'],
+    correctChoice: 'D Minor — 2nd Inversion (Dm/A)',
+    choices: [
+      'D Minor — Root Position (D–F–A)',
+      'D Minor — 1st Inversion (Dm/F)',
+      'D Minor — 2nd Inversion (Dm/A)',
+      'A Minor — Root Position (A–C–E)',
+    ],
+    explanation: 'D Minor 2nd inversion puts the 5th (A) in the bass (A–D–F), with the 4th interval A–D at the bottom.',
+  },
+  {
+    id: 'Em-1st',
+    slashSymbol: 'Em/G',
+    chordName: 'E Minor',
+    inversionLabel: '1st Inversion',
+    bassNote: 'G',
+    notes: ['G4', 'B4', 'E5'],
+    correctChoice: 'E Minor — 1st Inversion (Em/G)',
+    choices: [
+      'E Minor — Root Position (E–G–B)',
+      'E Minor — 1st Inversion (Em/G)',
+      'E Minor — 2nd Inversion (Em/B)',
+      'G Major — Root Position (G–B–D)',
+    ],
+    explanation: 'E Minor 1st inversion puts the 3rd (G) in the bass (G–B–E), with the root E on top.',
+  },
+  {
+    id: 'Em-2nd',
+    slashSymbol: 'Em/B',
+    chordName: 'E Minor',
+    inversionLabel: '2nd Inversion',
+    bassNote: 'B',
+    notes: ['B3', 'E4', 'G4'],
+    correctChoice: 'E Minor — 2nd Inversion (Em/B)',
+    choices: [
+      'E Minor — Root Position (E–G–B)',
+      'E Minor — 1st Inversion (Em/G)',
+      'E Minor — 2nd Inversion (Em/B)',
+      'B Minor — Root Position (B–D–F♯)',
+    ],
+    explanation: 'E Minor 2nd inversion puts the 5th (B) in the bass (B–E–G), with the 4th interval B–E at the bottom.',
+  },
+];
+
+function createInversionCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const inv of CHORD_INVERSIONS) {
+    const midis = inv.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((m): m is number => m !== null);
+    const conceptId = `inv-${inv.id}`;
+
+    // Modality 1: Play the Inversion from Symbol (enforces exact bass pitch class!)
+    cards.push({
+      id: `inv-${inv.id}-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'chord-inversions',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...inv.notes], duration: 'w' }],
+        chordPrompt: {
+          symbol: inv.slashSymbol,
+          subtitle: `${inv.chordName} · ${inv.inversionLabel} (${inv.bassNote} in the bass)`,
+          badge: `${inv.inversionLabel} · Lowest Key = ${inv.bassNote}`,
+        },
+        label: `Play ${inv.chordName} in ${inv.inversionLabel} with ${inv.bassNote} as the lowest note`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'inversion',
+        canonicalText: `${inv.slashSymbol} (${inv.notes.join('–')})`,
+      },
+      explanation: inv.explanation,
+    });
+
+    // Modality 2: Identify Written Inversion on the Staff
+    cards.push({
+      id: `inv-${inv.id}-identify`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'chord-inversions',
+      inputMode: 'multiple_choice',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...inv.notes], duration: 'w' }],
+        label: 'Identify this chord and its inversion',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText: inv.correctChoice,
+        choices: inv.choices,
+      },
+      explanation: inv.explanation,
+    });
+  }
+
+  return cards;
+}
+
+interface SeventhChordSpec {
+  symbol: string;
+  displayName: string;
+  qualityLabel: 'Major 7th' | 'Dominant 7th' | 'Minor 7th';
+  notes: [string, string, string, string];
+  formula: string;
+}
+
+const SEVENTH_CHORDS: readonly SeventhChordSpec[] = [
+  {
+    symbol: 'Cmaj7',
+    displayName: 'C Major 7th',
+    qualityLabel: 'Major 7th',
+    notes: ['C4', 'E4', 'G4', 'B4'],
+    formula: 'C Major triad (C–E–G) + Major 7th (B, 1 half step below C) — lush & dreamy, all white keys.',
+  },
+  {
+    symbol: 'Fmaj7',
+    displayName: 'F Major 7th',
+    qualityLabel: 'Major 7th',
+    notes: ['F4', 'A4', 'C5', 'E5'],
+    formula: 'F Major triad (F–A–C) + Major 7th (E, 1 half step below F) — warm & open, all white keys.',
+  },
+  {
+    symbol: 'G7',
+    displayName: 'G Dominant 7th',
+    qualityLabel: 'Dominant 7th',
+    notes: ['G4', 'B4', 'D5', 'F5'],
+    formula: 'G Major triad (G–B–D) + Minor 7th (F, 2 half steps below G) — pulls strongly home to C Major!',
+  },
+  {
+    symbol: 'C7',
+    displayName: 'C Dominant 7th',
+    qualityLabel: 'Dominant 7th',
+    notes: ['C4', 'E4', 'G4', 'Bb4'],
+    formula: 'C Major triad (C–E–G) + Minor 7th (B♭, 2 half steps below C) — classic bluesy tension pulling to F.',
+  },
+  {
+    symbol: 'D7',
+    displayName: 'D Dominant 7th',
+    qualityLabel: 'Dominant 7th',
+    notes: ['D4', 'F#4', 'A4', 'C5'],
+    formula: 'D Major triad (D–F♯–A) + Minor 7th (C, 2 half steps below D) — pulls strongly to G Major.',
+  },
+  {
+    symbol: 'Dm7',
+    displayName: 'D Minor 7th',
+    qualityLabel: 'Minor 7th',
+    notes: ['D4', 'F4', 'A4', 'C5'],
+    formula: 'D Minor triad (D–F–A) + Minor 7th (C) — smooth, jazzy ii7 chord in C Major (all white keys).',
+  },
+  {
+    symbol: 'Am7',
+    displayName: 'A Minor 7th',
+    qualityLabel: 'Minor 7th',
+    notes: ['A4', 'C5', 'E5', 'G5'],
+    formula: 'A Minor triad (A–C–E) + Minor 7th (G) — mellow vi7 chord in C Major (all white keys).',
+  },
+  {
+    symbol: 'Em7',
+    displayName: 'E Minor 7th',
+    qualityLabel: 'Minor 7th',
+    notes: ['E4', 'G4', 'B4', 'D5'],
+    formula: 'E Minor triad (E–G–B) + Minor 7th (D) — soulful iii7 chord in C Major (all white keys).',
+  },
+];
+
+function createSeventhChordCards(): CardDefinition[] {
+  const cards: CardDefinition[] = [];
+
+  for (const ch of SEVENTH_CHORDS) {
+    const midis = ch.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((m): m is number => m !== null);
+    const conceptId = `seventh-${ch.symbol}`;
+
+    // Modality 1: Symbol-Only From-Memory Play
+    cards.push({
+      id: `seventh-${ch.symbol}-symbol-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'seventh-chords',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...ch.notes], duration: 'w' }],
+        chordPrompt: {
+          symbol: ch.symbol,
+          subtitle: `${ch.displayName} (${ch.qualityLabel})`,
+          badge: '4-Note Chord · From Memory',
+        },
+        label: `Build ${ch.symbol} (${ch.displayName}) on your keyboard`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${ch.symbol} (${ch.notes.join('–')})`,
+      },
+      explanation: `${ch.symbol} (${ch.displayName}): ${ch.formula}`,
+    });
+
+    // Modality 2: Staff-Only Sight-Read Play
+    cards.push({
+      id: `seventh-${ch.symbol}-staff-play`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'seventh-chords',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...ch.notes], duration: 'w' }],
+        label: 'Sight-read and play this 7th chord on your keyboard',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        matchMode: 'pitch_class_set',
+        canonicalText: `${ch.symbol} (${ch.notes.join('–')})`,
+      },
+      explanation: `${ch.symbol} (${ch.displayName}): ${ch.formula}`,
+    });
+
+    // Modality 3: Name the Written 7th Chord
+    cards.push({
+      id: `seventh-${ch.symbol}-name`,
+      conceptId,
+      module: 'chords',
+      subTopic: 'seventh-chords',
+      inputMode: 'text',
+      promptData: {
+        clef: 'treble',
+        events: [{ notes: [...ch.notes], duration: 'w' }],
+        label: 'Name this 7th chord (e.g., Cmaj7, G7, or Dm7)',
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText: ch.symbol,
+        textAliases: [ch.displayName],
+      },
+      explanation: `${ch.symbol} (${ch.displayName}): ${ch.formula}`,
+    });
+  }
+
+  return cards;
+}
+
+interface VisualIntervalSpec {
+  id: string;
+  clef: 'treble' | 'bass';
+  presentation: 'harmonic' | 'melodic';
+  notes: [string, string];
+  canonical: string;
+  choices: string[];
+  explanation: string;
+}
+
+const VISUAL_INTERVALS: readonly VisualIntervalSpec[] = [
+  {
+    id: 'treble-2nd-harm',
+    clef: 'treble',
+    presentation: 'harmonic',
+    notes: ['F4', 'G4'],
+    canonical: '2nd (Step)',
+    choices: ['2nd (Step)', '3rd (Skip)', '4th', '5th'],
+    explanation: 'F4 → G4 is a 2nd: adjacent space-to-line noteheads sit right next to each other (offset diagonally when stacked).',
+  },
+  {
+    id: 'treble-2nd-mel',
+    clef: 'treble',
+    presentation: 'melodic',
+    notes: ['G4', 'A4'],
+    canonical: '2nd (Step)',
+    choices: ['2nd (Step)', '3rd (Skip)', '4th', '5th'],
+    explanation: 'G4 → A4 steps directly from Line 2 to Space 2 — a visual 2nd (line to adjacent space).',
+  },
+  {
+    id: 'treble-3rd-harm',
+    clef: 'treble',
+    presentation: 'harmonic',
+    notes: ['E4', 'G4'],
+    canonical: '3rd (Skip)',
+    choices: ['2nd (Step)', '3rd (Skip)', '4th', '5th'],
+    explanation: 'E4 → G4 is a 3rd: Line 1 directly to Line 2 (line-to-next-line or space-to-next-space = always a 3rd!).',
+  },
+  {
+    id: 'bass-3rd-harm',
+    clef: 'bass',
+    presentation: 'harmonic',
+    notes: ['C3', 'E3'],
+    canonical: '3rd (Skip)',
+    choices: ['2nd (Step)', '3rd (Skip)', '4th', '5th'],
+    explanation: 'C3 → E3 sits in Space 2 and Space 3 — space-to-next-space stacked snugly together is always a 3rd.',
+  },
+  {
+    id: 'treble-4th-harm',
+    clef: 'treble',
+    presentation: 'harmonic',
+    notes: ['E4', 'A4'],
+    canonical: '4th',
+    choices: ['2nd (Step)', '3rd (Skip)', '4th', '5th'],
+    explanation: 'E4 (Line 1) → A4 (Space 2) is a 4th: mixed line-to-space with one line/space gap in between.',
+  },
+  {
+    id: 'treble-4th-mel',
+    clef: 'treble',
+    presentation: 'melodic',
+    notes: ['G4', 'C5'],
+    canonical: '4th',
+    choices: ['3rd (Skip)', '4th', '5th', '6th'],
+    explanation: 'G4 (Line 2) → C5 (Space 3) spans 4 letter names (G–A–B–C) — a melodic 4th (line to space).',
+  },
+  {
+    id: 'treble-5th-harm',
+    clef: 'treble',
+    presentation: 'harmonic',
+    notes: ['E4', 'B4'],
+    canonical: '5th',
+    choices: ['3rd (Skip)', '4th', '5th', '6th'],
+    explanation: 'E4 (Line 1) → B4 (Line 3) is a 5th: line-to-line skipping one full line in the middle (like the outer frame of a triad!).',
+  },
+  {
+    id: 'bass-5th-harm',
+    clef: 'bass',
+    presentation: 'harmonic',
+    notes: ['G2', 'D3'],
+    canonical: '5th',
+    choices: ['3rd (Skip)', '4th', '5th', 'Octave (8th)'],
+    explanation: 'G2 (Line 1) → D3 (Line 3) skips Line 2 in between — classic line-skip-line visual 5th!',
+  },
+  {
+    id: 'treble-5th-mel',
+    clef: 'treble',
+    presentation: 'melodic',
+    notes: ['F4', 'C5'],
+    canonical: '5th',
+    choices: ['3rd (Skip)', '4th', '5th', '6th'],
+    explanation: 'F4 (Space 1) → C5 (Space 3) skips Space 2 in between — space-skip-space is always a 5th!',
+  },
+  {
+    id: 'treble-6th-harm',
+    clef: 'treble',
+    presentation: 'harmonic',
+    notes: ['F4', 'D5'],
+    canonical: '6th',
+    choices: ['4th', '5th', '6th', 'Octave (8th)'],
+    explanation: 'F4 (Space 1) → D5 (Line 4) is one step wider than a 5th (space-to-line) = a 6th (F–G–A–B–C–D).',
+  },
+  {
+    id: 'treble-8th-mel',
+    clef: 'treble',
+    presentation: 'melodic',
+    notes: ['C4', 'C5'],
+    canonical: 'Octave (8th)',
+    choices: ['5th', '6th', '7th', 'Octave (8th)'],
+    explanation: 'C4 (ledger line below) → C5 (Space 3) is an Octave (8th): always opposite parity (line to space) spanning 8 steps.',
+  },
+  {
+    id: 'bass-8th-mel',
+    clef: 'bass',
+    presentation: 'melodic',
+    notes: ['G2', 'G3'],
+    canonical: 'Octave (8th)',
+    choices: ['4th', '5th', '6th', 'Octave (8th)'],
+    explanation: 'G2 (Line 1) → G3 (Space 4) spans a full Octave (8th) from bottom line to top space.',
+  },
+];
+
+function createVisualIntervalCards(): CardDefinition[] {
+  return VISUAL_INTERVALS.map((iv) => {
+    const midis = iv.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((m): m is number => m !== null);
+    const events: RhythmEvent[] =
+      iv.presentation === 'harmonic'
+        ? [{ notes: [...iv.notes], duration: 'w' }]
+        : [
+            { notes: [iv.notes[0]], duration: 'h' },
+            { notes: [iv.notes[1]], duration: 'h' },
+          ];
+
+    return {
+      id: `visual-interval-${iv.id}`,
+      conceptId: `visual-interval-${iv.id}`,
+      module: 'notation',
+      subTopic: 'visual-intervals',
+      inputMode: 'multiple_choice',
+      promptData: {
+        clef: iv.clef,
+        events,
+        label: `Spot the interval distance by sight (${iv.presentation === 'harmonic' ? 'stacked' : 'melodic'})`,
+      },
+      expectedAnswer: {
+        midiNotes: midis,
+        canonicalText: iv.canonical,
+        choices: iv.choices,
+      },
+      explanation: iv.explanation,
+    };
+  });
 }
 
 interface ProgressionSpec {
@@ -1361,11 +2149,15 @@ export const CURRICULUM_CARDS: readonly CardDefinition[] = [
     true
   ),
   ...createKeySignatureCards(),
+  ...createVisualIntervalCards(),
   ...createMelodyCards(),
   ...BASIC_RHYTHM_CARDS,
   ...DOTTED_AND_TIES_CARDS,
   ...EAR_INTERVAL_CARDS,
   ...createTriadCards(),
+  ...createExpandedTriadCards(),
+  ...createInversionCards(),
+  ...createSeventhChordCards(),
   ...createProgressionCards(),
 ];
 

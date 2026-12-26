@@ -1,6 +1,6 @@
 export type ModuleType = 'notation' | 'rhythm' | 'chords' | 'progressions';
 export type InputMode = 'midi_or_qwerty' | 'text' | 'multiple_choice' | 'rhythm_tap';
-export type MidiMatchMode = 'exact_midi' | 'pitch_class_set' | 'any_octave';
+export type MidiMatchMode = 'exact_midi' | 'pitch_class_set' | 'any_octave' | 'inversion';
 export type ClefType = 'treble' | 'bass' | 'grand';
 export type SrsRating = 1 | 2 | 3 | 4; // 1=Again, 2=Hard, 3=Good, 4=Easy
 
@@ -25,6 +25,12 @@ export interface CardDefinition {
     timeSignature?: string;
     events?: RhythmEvent[];
     progression?: string[];
+    /** No-crutch chord symbol stage shown while answering (reveals staff once answered) */
+    chordPrompt?: {
+      symbol: string;
+      subtitle?: string;
+      badge?: string;
+    };
     hideNotation?: boolean;
     autoPlayAudio?: boolean;
     label: string;
