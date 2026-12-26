@@ -9,6 +9,7 @@ export interface RhythmEvent {
   duration: string;
   dotted?: boolean;
   tiedToNext?: boolean;
+  staccato?: boolean;
 }
 
 /** Immutable curriculum card definition (code-driven; never stale in IndexedDB) */

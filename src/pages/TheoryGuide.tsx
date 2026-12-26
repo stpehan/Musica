@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Clock,
@@ -10,7 +11,6 @@ import {
   Music,
   Play,
   Sliders,
-  Square,
   Volume2,
 } from 'lucide-react';
 import { Midi } from 'tonal';
@@ -83,13 +83,10 @@ const SINGLE_NOTE_SYMBOLS: ReadonlyArray<{
     name: 'Eighth Note',
     beats: '½ beat',
     looksLike:
-      'A solid notehead, stem, and 1 curved flag. Two eighth notes fit into a single beat (counted "1-and").',
+      'A solid notehead, stem, and 1 curved flag. Half as long as a Quarter Note (two eighth notes fit into a single beat, counted "1-and").',
     events: [{ notes: ['G4'], duration: '8' }],
-    audioSteps: [
-      { midis: [67], beats: 0.5 },
-      { midis: [67], beats: 0.5 },
-    ],
-    playLabel: 'Hear 2 Eighth Notes (1 beat)',
+    audioSteps: [{ midis: [67], beats: 0.5 }],
+    playLabel: 'Hear Eighth Note (½ beat)',
   },
 ];
 
@@ -200,11 +197,288 @@ const ONE_OCTAVE_WHITE_KEYS = [
 ];
 
 const ONE_OCTAVE_BLACK_KEYS = [
-  { note: 'C#4', label: 'C#/Db', leftPct: (1 / 7) * 100 - 4.4 },
-  { note: 'D#4', label: 'D#/Eb', leftPct: (2 / 7) * 100 - 4.4 },
-  { note: 'F#4', label: 'F#/Gb', leftPct: (4 / 7) * 100 - 4.4 },
-  { note: 'G#4', label: 'G#/Ab', leftPct: (5 / 7) * 100 - 4.4 },
-  { note: 'A#4', label: 'A#/Bb', leftPct: (6 / 7) * 100 - 4.4 },
+  { note: 'C#4', label: 'C♯/D♭', leftPct: (1 / 7) * 100 - 4.4 },
+  { note: 'D#4', label: 'D♯/E♭', leftPct: (2 / 7) * 100 - 4.4 },
+  { note: 'F#4', label: 'F♯/G♭', leftPct: (4 / 7) * 100 - 4.4 },
+  { note: 'G#4', label: 'G♯/A♭', leftPct: (5 / 7) * 100 - 4.4 },
+  { note: 'A#4', label: 'A♯/B♭', leftPct: (6 / 7) * 100 - 4.4 },
+];
+
+const DIAGRAM_WHITE_KEYS = [
+  { midi: 60, note: 'C4', label: 'C' },
+  { midi: 62, note: 'D4', label: 'D' },
+  { midi: 64, note: 'E4', label: 'E' },
+  { midi: 65, note: 'F4', label: 'F' },
+  { midi: 67, note: 'G4', label: 'G' },
+  { midi: 69, note: 'A4', label: 'A' },
+  { midi: 71, note: 'B4', label: 'B' },
+  { midi: 72, note: 'C5', label: 'C' },
+  { midi: 74, note: 'D5', label: 'D' },
+  { midi: 76, note: 'E5', label: 'E' },
+  { midi: 77, note: 'F5', label: 'F' },
+  { midi: 79, note: 'G5', label: 'G' },
+];
+
+const DIAGRAM_BLACK_KEYS = [
+  { midi: 61, note: 'C#4', label: 'C♯', leftPct: (1 / 12) * 100 - 2.7 },
+  { midi: 63, note: 'D#4', label: 'E♭', leftPct: (2 / 12) * 100 - 2.7 },
+  { midi: 66, note: 'F#4', label: 'F♯', leftPct: (4 / 12) * 100 - 2.7 },
+  { midi: 68, note: 'G#4', label: 'A♭', leftPct: (5 / 12) * 100 - 2.7 },
+  { midi: 70, note: 'A#4', label: 'B♭', leftPct: (6 / 12) * 100 - 2.7 },
+  { midi: 73, note: 'C#5', label: 'C♯', leftPct: (8 / 12) * 100 - 2.7 },
+  { midi: 75, note: 'D#5', label: 'E♭', leftPct: (9 / 12) * 100 - 2.7 },
+  { midi: 78, note: 'F#5', label: 'F♯', leftPct: (11 / 12) * 100 - 2.7 },
+];
+
+/** Converts scientific pitch/note strings like "F#4" or "Bb" into proper musical glyphs ("F♯4", "B♭") */
+function formatNoteSymbol(text: string): string {
+  return text.replace(/#/g, '♯').replace(/([A-G])b(?=$|[\d\s,→–-]|dim|m)/g, '$1♭');
+}
+
+/**
+ * Consistent inline typography for notes & accidentals across the entire Theory Guide:
+ *  - Every note letter & octave stays crisp bold white (`text-zinc-100`)
+ *  - Only the accidental symbol itself is color-coded:
+ *    - Sharp (`♯`): Sky Blue (`text-sky-300`)
+ *    - Flat (`♭`): Amber (`text-amber-300`)
+ *    - Natural (`♮`): Indigo (`text-indigo-300`)
+ */
+function Note({ children }: { children: string }) {
+  const formatted = formatNoteSymbol(children);
+  const parts = formatted.split(/(♯|♭|♮)/g);
+  return (
+    <strong className="font-semibold text-zinc-100">
+      {parts.map((part, idx) => {
+        if (part === '♯') {
+          return (
+            <span key={idx} className="text-sky-300">
+              ♯
+            </span>
+          );
+        }
+        if (part === '♭') {
+          return (
+            <span key={idx} className="text-amber-300">
+              ♭
+            </span>
+          );
+        }
+        if (part === '♮') {
+          return (
+            <span key={idx} className="text-indigo-300">
+              ♮
+            </span>
+          );
+        }
+        return part ? <span key={idx}>{part}</span> : null;
+      })}
+    </strong>
+  );
+}
+
+interface PianoHighlight {
+  badge?: string;
+  label?: string;
+  tone: 'root' | 'scale' | 'sharp' | 'flat' | 'minor' | 'dim';
+}
+
+function LessonPianoDiagram({
+  highlights,
+}: {
+  highlights: Record<number, PianoHighlight>;
+}) {
+  const whiteToneClasses: Record<PianoHighlight['tone'], string> = {
+    root: 'from-emerald-300 to-emerald-400 text-zinc-950 border-emerald-500',
+    scale: 'from-indigo-100 to-indigo-200 text-zinc-950 border-indigo-400',
+    sharp: 'from-sky-200 to-sky-300 text-zinc-950 border-sky-400',
+    flat: 'from-amber-200 to-amber-300 text-zinc-950 border-amber-400',
+    minor: 'from-violet-200 to-violet-300 text-zinc-950 border-violet-400',
+    dim: 'from-amber-200 to-amber-300 text-zinc-950 border-amber-400',
+  };
+
+  const blackToneClasses: Record<PianoHighlight['tone'], string> = {
+    root: 'from-emerald-400 to-emerald-600 text-zinc-950 ring-2 ring-emerald-300',
+    scale: 'from-indigo-400 to-indigo-600 text-white ring-2 ring-indigo-300',
+    sharp: 'from-sky-400 to-sky-600 text-zinc-950 ring-2 ring-sky-300',
+    flat: 'from-amber-400 to-amber-600 text-zinc-950 ring-2 ring-amber-300',
+    minor: 'from-violet-400 to-violet-600 text-white ring-2 ring-violet-300',
+    dim: 'from-amber-400 to-amber-600 text-zinc-950 ring-2 ring-amber-300',
+  };
+
+  return (
+    <div className="relative h-32 w-full select-none overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1.5 sm:h-36">
+      <div className="relative flex h-full w-full">
+        {DIAGRAM_WHITE_KEYS.map((k) => {
+          const hl = highlights[k.midi];
+          return (
+            <button
+              key={k.midi}
+              type="button"
+              onClick={() => void playSinglePitch(k.note)}
+              className={`flex h-full flex-1 flex-col items-center justify-end rounded-b-md border-r border-b border-l pb-2 transition ${
+                hl
+                  ? `bg-gradient-to-b font-bold ${whiteToneClasses[hl.tone]}`
+                  : 'border-zinc-300 bg-gradient-to-b from-white to-zinc-200 text-zinc-500 hover:from-indigo-50 hover:to-indigo-100'
+              }`}
+            >
+              {hl?.badge && (
+                <span className="mb-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-950/85 font-mono text-[10px] font-bold text-white shadow-sm">
+                  {hl.badge}
+                </span>
+              )}
+              <span className={`text-[11px] sm:text-xs ${hl ? 'font-extrabold' : 'font-medium'}`}>
+                {hl?.label ?? k.label}
+              </span>
+            </button>
+          );
+        })}
+
+        {DIAGRAM_BLACK_KEYS.map((bk) => {
+          const hl = highlights[bk.midi];
+          return (
+            <button
+              key={bk.midi}
+              type="button"
+              onClick={() => void playSinglePitch(bk.note)}
+              style={{ left: `${bk.leftPct}%`, width: '5.4%' }}
+              className={`absolute top-0 z-10 flex h-[57%] flex-col items-center justify-end rounded-b pb-1.5 shadow-md transition ${
+                hl
+                  ? `bg-gradient-to-b font-bold ${blackToneClasses[hl.tone]}`
+                  : 'bg-gradient-to-b from-zinc-800 to-zinc-950 text-zinc-500 hover:from-indigo-600 hover:to-indigo-800 hover:text-white'
+              }`}
+            >
+              {hl?.badge && (
+                <span className="mb-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950/85 font-mono text-[9px] font-bold text-white">
+                  {hl.badge}
+                </span>
+              )}
+              <span className="text-[9px] font-bold leading-none">{hl?.label ?? ''}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const MAJOR_SCALE_STEPS: ReadonlyArray<'W' | 'H'> = ['W', 'W', 'H', 'W', 'W', 'W', 'H'];
+
+const SCALE_EXPLORER_OPTIONS = [
+  {
+    id: 'C',
+    label: 'C Major (0♯/♭)',
+    notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
+    display: ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'],
+    midis: [60, 62, 64, 65, 67, 69, 71, 72],
+    noteSummary: (
+      <>
+        Notice <Note>E</Note> → <Note>F</Note> and <Note>B</Note> → <Note>C</Note> have NO black
+        key between them—so starting on <Note>C</Note> naturally hits both Half Steps (H) using
+        only white keys!
+      </>
+    ),
+  },
+  {
+    id: 'G',
+    label: 'G Major (1♯ · F♯)',
+    notes: ['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'],
+    display: ['G', 'A', 'B', 'C', 'D', 'E', 'F♯', 'G'],
+    midis: [67, 69, 71, 72, 74, 76, 78, 79],
+    noteSummary: (
+      <>
+        From <Note>E</Note> (#6), the recipe demands a Whole Step (skip 1 key). Plain <Note>F</Note>{' '}
+        is only a half step away, so we jump onto the black key <Note>F♯</Note> (#7)—leaving a clean
+        Half Step to <Note>G</Note>!
+      </>
+    ),
+  },
+  {
+    id: 'F',
+    label: 'F Major (1♭ · B♭)',
+    notes: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5', 'E5', 'F5'],
+    display: ['F', 'G', 'A', 'B♭', 'C', 'D', 'E', 'F'],
+    midis: [65, 67, 69, 70, 72, 74, 76, 77],
+    noteSummary: (
+      <>
+        From <Note>A</Note> (#3), the recipe demands a Half Step (immediately touching key). Plain{' '}
+        <Note>B</Note> is a whole step away, so we drop onto the black key <Note>B♭</Note> (#4)!
+      </>
+    ),
+  },
+  {
+    id: 'D',
+    label: 'D Major (2♯ · F♯, C♯)',
+    notes: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
+    display: ['D', 'E', 'F♯', 'G', 'A', 'B', 'C♯', 'D'],
+    midis: [62, 64, 66, 67, 69, 71, 73, 74],
+    noteSummary: (
+      <>
+        Starting on <Note>D</Note> forces TWO black keys (<Note>F♯</Note> and <Note>C♯</Note>) to
+        keep the exact same W–W–H–W–W–W–H spacing!
+      </>
+    ),
+  },
+] as const;
+
+interface DiatonicChordSpec {
+  numeral: string;
+  stepIdx: number; // 0..6
+  chord: string;
+  quality: 'Major' | 'minor' | 'dim';
+  notes: [string, string, string];
+  midis: [number, number, number];
+  gap1: number;
+  gap2: number;
+}
+
+const DIATONIC_KEYS: ReadonlyArray<{
+  key: 'C' | 'G' | 'F';
+  label: string;
+  scaleNotes: [string, string, string, string, string, string, string];
+  chords: DiatonicChordSpec[];
+}> = [
+  {
+    key: 'C',
+    label: 'Key of C Major',
+    scaleNotes: ['C', 'D', 'E', 'F', 'G', 'A', 'B'],
+    chords: [
+      { numeral: 'I', stepIdx: 0, chord: 'C', quality: 'Major', notes: ['C4', 'E4', 'G4'], midis: [60, 64, 67], gap1: 4, gap2: 3 },
+      { numeral: 'ii', stepIdx: 1, chord: 'Dm', quality: 'minor', notes: ['D4', 'F4', 'A4'], midis: [62, 65, 69], gap1: 3, gap2: 4 },
+      { numeral: 'iii', stepIdx: 2, chord: 'Em', quality: 'minor', notes: ['E4', 'G4', 'B4'], midis: [64, 67, 71], gap1: 3, gap2: 4 },
+      { numeral: 'IV', stepIdx: 3, chord: 'F', quality: 'Major', notes: ['F4', 'A4', 'C5'], midis: [65, 69, 72], gap1: 4, gap2: 3 },
+      { numeral: 'V', stepIdx: 4, chord: 'G', quality: 'Major', notes: ['G4', 'B4', 'D5'], midis: [67, 71, 74], gap1: 4, gap2: 3 },
+      { numeral: 'vi', stepIdx: 5, chord: 'Am', quality: 'minor', notes: ['A4', 'C5', 'E5'], midis: [69, 72, 76], gap1: 3, gap2: 4 },
+      { numeral: 'vii°', stepIdx: 6, chord: 'Bdim', quality: 'dim', notes: ['B4', 'D5', 'F5'], midis: [71, 74, 77], gap1: 3, gap2: 3 },
+    ],
+  },
+  {
+    key: 'G',
+    label: 'Key of G Major (F♯)',
+    scaleNotes: ['G', 'A', 'B', 'C', 'D', 'E', 'F♯'],
+    chords: [
+      { numeral: 'I', stepIdx: 0, chord: 'G', quality: 'Major', notes: ['G4', 'B4', 'D5'], midis: [67, 71, 74], gap1: 4, gap2: 3 },
+      { numeral: 'ii', stepIdx: 1, chord: 'Am', quality: 'minor', notes: ['A4', 'C5', 'E5'], midis: [69, 72, 76], gap1: 3, gap2: 4 },
+      { numeral: 'iii', stepIdx: 2, chord: 'Bm', quality: 'minor', notes: ['B4', 'D5', 'F#5'], midis: [71, 74, 78], gap1: 3, gap2: 4 },
+      { numeral: 'IV', stepIdx: 3, chord: 'C', quality: 'Major', notes: ['C4', 'E4', 'G4'], midis: [60, 64, 67], gap1: 4, gap2: 3 },
+      { numeral: 'V', stepIdx: 4, chord: 'D', quality: 'Major', notes: ['D4', 'F#4', 'A4'], midis: [62, 66, 69], gap1: 4, gap2: 3 },
+      { numeral: 'vi', stepIdx: 5, chord: 'Em', quality: 'minor', notes: ['E4', 'G4', 'B4'], midis: [64, 67, 71], gap1: 3, gap2: 4 },
+      { numeral: 'vii°', stepIdx: 6, chord: 'F♯dim', quality: 'dim', notes: ['F#4', 'A4', 'C5'], midis: [66, 69, 72], gap1: 3, gap2: 3 },
+    ],
+  },
+  {
+    key: 'F',
+    label: 'Key of F Major (B♭)',
+    scaleNotes: ['F', 'G', 'A', 'B♭', 'C', 'D', 'E'],
+    chords: [
+      { numeral: 'I', stepIdx: 0, chord: 'F', quality: 'Major', notes: ['F4', 'A4', 'C5'], midis: [65, 69, 72], gap1: 4, gap2: 3 },
+      { numeral: 'ii', stepIdx: 1, chord: 'Gm', quality: 'minor', notes: ['G4', 'Bb4', 'D5'], midis: [67, 70, 74], gap1: 3, gap2: 4 },
+      { numeral: 'iii', stepIdx: 2, chord: 'Am', quality: 'minor', notes: ['A4', 'C5', 'E5'], midis: [69, 72, 76], gap1: 3, gap2: 4 },
+      { numeral: 'IV', stepIdx: 3, chord: 'B♭', quality: 'Major', notes: ['Bb4', 'D5', 'F5'], midis: [70, 74, 77], gap1: 4, gap2: 3 },
+      { numeral: 'V', stepIdx: 4, chord: 'C', quality: 'Major', notes: ['C4', 'E4', 'G4'], midis: [60, 64, 67], gap1: 4, gap2: 3 },
+      { numeral: 'vi', stepIdx: 5, chord: 'Dm', quality: 'minor', notes: ['D4', 'F4', 'A4'], midis: [62, 65, 69], gap1: 3, gap2: 4 },
+      { numeral: 'vii°', stepIdx: 6, chord: 'Edim', quality: 'dim', notes: ['E4', 'G4', 'Bb4'], midis: [64, 67, 70], gap1: 3, gap2: 3 },
+    ],
+  },
 ];
 
 async function playSinglePitch(noteName: string) {
@@ -226,6 +500,14 @@ async function playMelody(noteNames: string[], bpm = 104) {
 
 export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuideProps) {
   const [lesson, setLesson] = useState<LessonId>('basics');
+  const [selectedScaleId, setSelectedScaleId] = useState<'C' | 'G' | 'F' | 'D'>('C');
+  const [selectedRomanKey, setSelectedRomanKey] = useState<'C' | 'G' | 'F'>('C');
+  const [selectedRomanIdx, setSelectedRomanIdx] = useState<number>(1); // Default to 'ii' to show why minor emerges!
+
+  const handleSelectLesson = (nextLessonId: LessonId) => {
+    setLesson(nextLessonId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Stop any playing melody when switching lessons or leaving the Theory Guide
   useEffect(() => {
@@ -251,7 +533,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setLesson(item.id)}
+                onClick={() => handleSelectLesson(item.id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                   active
                     ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-100'
@@ -272,17 +554,8 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => pianoAudio.stopScheduledPlayback()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
-          >
-            <Square className="h-3 w-3 fill-current" />
-            Stop Demo
-          </button>
-
-          {hasActiveSession && onReturnToSession && (
+        {hasActiveSession && onReturnToSession && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onReturnToSession}
@@ -291,8 +564,8 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
               <ArrowLeft className="h-3.5 w-3.5" />
               Resume Study
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* ===================================================================== */}
@@ -322,17 +595,17 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                 </h3>
                 <p className="text-xs leading-relaxed text-zinc-300">
                   Music uses just 7 letters:{' '}
-                  <span className="font-mono font-bold text-zinc-100">
-                    C – D – E – F – G – A – B
-                  </span>
-                  . After <strong>B</strong>, the pattern simply starts over at a higher{' '}
-                  <strong>C</strong>. That 8-note distance from one C to the next C is called an{' '}
+                  <Note>C</Note> – <Note>D</Note> – <Note>E</Note> – <Note>F</Note> –{' '}
+                  <Note>G</Note> – <Note>A</Note> – <Note>B</Note>. After <Note>B</Note>, the
+                  pattern simply starts over at a higher <Note>C</Note>. That 8-note distance from
+                  one <Note>C</Note> to the next <Note>C</Note> is called an{' '}
                   <strong className="text-indigo-300">Octave</strong>.
                 </p>
                 <p className="text-xs leading-relaxed text-zinc-400">
-                  To tell low C from high C, we add an octave number: <code>C3</code> is lower,{' '}
-                  <strong className="text-zinc-100">C4 is Middle C</strong> (the center of the
-                  piano), and <code>C5</code> is one octave higher.
+                  To tell low <Note>C</Note> from high <Note>C</Note>, we add an octave number:{' '}
+                  <Note>C3</Note> is lower, <Note>C4</Note> is{' '}
+                  <strong className="text-zinc-100">Middle C</strong> (the center of the piano), and{' '}
+                  <Note>C5</Note> is one octave higher.
                 </p>
               </div>
 
@@ -366,9 +639,9 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                 </h3>
                 <p className="text-xs leading-relaxed text-zinc-300">
                   Black keys always come in repeating groups of <strong>2</strong> and{' '}
-                  <strong>3</strong>. Use them as landmarks: <strong>C</strong> is always the white
-                  key immediately to the left of the 2 black keys; <strong>F</strong> is immediately
-                  left of the 3 black keys. Click any key below to hear it:
+                  <strong>3</strong>. Use them as landmarks: <Note>C</Note> is always the white key
+                  immediately to the left of the 2 black keys; <Note>F</Note> is immediately left of
+                  the 3 black keys. Click any key below to hear it:
                 </p>
               </div>
 
@@ -629,7 +902,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                 <p className="mt-1 text-xs text-zinc-400">
                   Look at the big spiral of the Treble Clef: it wraps right around the{' '}
                   <strong className="text-zinc-200">2nd line from the bottom</strong>, marking that
-                  line as <strong className="text-sky-300">G4</strong>.
+                  line as <Note>G4</Note>.
                 </p>
               </div>
 
@@ -712,7 +985,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                 <p className="mt-1 text-xs text-zinc-400">
                   The two dots on the right side of the Bass Clef sit above and below the{' '}
                   <strong className="text-zinc-200">4th line from the bottom</strong>, marking that
-                  line as <strong className="text-indigo-300">F3</strong>.
+                  line as <Note>F3</Note>.
                 </p>
               </div>
 
@@ -967,8 +1240,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                     <code className="rounded bg-zinc-800 px-1.5 py-0.5 text-amber-200">
                       Original + Half of Original
                     </code>
-                    . (Note: a dot <em>above or below</em> a note means play it short/staccato—only
-                    a dot to the <em>right</em> adds duration!)
+                    .
                   </p>
                 </div>
 
@@ -1022,6 +1294,107 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                     timeSignature="4/4"
                     events={[{ notes: ['A4'], duration: 'q', dotted: true }]}
                     caption="Quarter Note (1) + half of 1 (½) = 1.5 beats"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Dedicated Info Box: Augmentation Dot vs. Staccato Dot */}
+            <div className="space-y-4 rounded-2xl border border-rose-500/35 bg-gradient-to-br from-rose-950/25 via-zinc-900/75 to-zinc-900/60 p-5">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-rose-200">
+                    Watch Out: Dot to the Right vs. Staccato Dot (Above or Below)
+                  </h4>
+                  <p className="text-xs leading-relaxed text-zinc-300">
+                    Where a dot sits around a note completely changes its meaning! A dot to the{' '}
+                    <strong className="text-amber-200">right</strong> stretches duration, while a
+                    dot <strong className="text-rose-200">above or below</strong> the notehead is a{' '}
+                    <strong>Staccato</strong> mark—meaning play the note{' '}
+                    <strong>short, crisp, and detached</strong> (release early, leaving a brief gap
+                    of silence before the next beat).
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-amber-500/30 bg-zinc-950/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-amber-200">
+                      Dot to the RIGHT = Longer (+50%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await pianoAudio.unlock();
+                        pianoAudio.playRhythmEvents([{ midis: [67], beats: 1.5 }], 96);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25"
+                    >
+                      <Play className="h-2.5 w-2.5 fill-current" />
+                      Hear Dotted
+                    </button>
+                  </div>
+                  <StaffDisplay
+                    clef="treble"
+                    timeSignature="4/4"
+                    events={[{ notes: ['G4'], duration: 'q', dotted: true }]}
+                    caption="Augmentation dot sits to the right → hold for 1.5 beats"
+                  />
+                </div>
+
+                <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-rose-500/30 bg-zinc-950/70 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-rose-200">
+                      Dot ABOVE / BELOW = Staccato (Short!)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await pianoAudio.unlock();
+                          pianoAudio.playRhythmEvents(
+                            [
+                              { midis: [67], beats: 0.25 },
+                              { midis: [], beats: 0.75 },
+                              { midis: [72], beats: 0.25 },
+                              { midis: [], beats: 0.75 },
+                            ],
+                            96
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/25"
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        Hear Staccato
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await pianoAudio.unlock();
+                          pianoAudio.playRhythmEvents(
+                            [
+                              { midis: [67], beats: 1 },
+                              { midis: [72], beats: 1 },
+                            ],
+                            96
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-500"
+                      >
+                        Normal
+                      </button>
+                    </div>
+                  </div>
+                  <StaffDisplay
+                    clef="treble"
+                    timeSignature="4/4"
+                    events={[
+                      { notes: ['G4'], duration: 'q', staccato: true },
+                      { notes: ['C5'], duration: 'q', staccato: true },
+                    ]}
+                    caption="Dot below (stem up) or above (stem down) → crisp, detached touch"
                   />
                 </div>
               </div>
@@ -1147,7 +1520,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
         <div className="space-y-5">
           <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
             <h2 className="text-base font-bold text-zinc-50">
-              Lesson 4: Half Steps, Sharps (#), Flats (b) &amp; Naturals (♮)
+              Lesson 4: Half Steps, Sharps (♯), Flats (♭) &amp; Naturals (♮)
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
               Moving to the very next piano key (white or black) is a{' '}
@@ -1181,7 +1554,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-sky-300">Sharp Symbol ( # )</h3>
+                  <h3 className="text-sm font-bold text-sky-300">Sharp Symbol ( ♯ )</h3>
                   <p className="mt-1 text-xs text-zinc-300">
                     Raises a note by <strong>1 half step</strong> (move 1 key to the{' '}
                     <strong>right</strong> on the piano).
@@ -1193,7 +1566,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
                 >
                   <Play className="h-3 w-3 fill-current" />
-                  Hear F4 → F#4
+                  Hear F4 → F♯4
                 </button>
               </div>
               <StaffDisplay
@@ -1202,7 +1575,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                   { notes: ['F4'], duration: 'h' },
                   { notes: ['F#4'], duration: 'h' },
                 ]}
-                caption="F4 (natural white key) → F#4 (black key 1 step higher)"
+                caption="F4 (natural white key) → F♯4 (black key 1 step higher)"
               />
             </div>
 
@@ -1210,7 +1583,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-amber-300">Flat Symbol ( b )</h3>
+                  <h3 className="text-sm font-bold text-amber-300">Flat Symbol ( ♭ )</h3>
                   <p className="mt-1 text-xs text-zinc-300">
                     Lowers a note by <strong>1 half step</strong> (move 1 key to the{' '}
                     <strong>left</strong> on the piano).
@@ -1222,7 +1595,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
                 >
                   <Play className="h-3 w-3 fill-current" />
-                  Hear B4 → Bb4
+                  Hear B4 → B♭4
                 </button>
               </div>
               <StaffDisplay
@@ -1231,32 +1604,109 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
                   { notes: ['B4'], duration: 'h' },
                   { notes: ['Bb4'], duration: 'h' },
                 ]}
-                caption="B4 (natural white key) → Bb4 (black key 1 step lower)"
+                caption="B4 (natural white key) → B♭4 (black key 1 step lower)"
               />
             </div>
           </div>
 
-          {/* Enharmonics & Natural Sign */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-              <h3 className="text-sm font-bold text-emerald-300">
-                Why One Black Key Has Two Names (Enharmonics)
+          {/* Natural Sign — Full Visual Explanation */}
+          <div className="space-y-4 rounded-2xl border border-indigo-500/30 bg-zinc-900/60 p-5">
+            <div className="space-y-1.5">
+              <h3 className="text-sm font-bold text-indigo-300">
+                The Natural Symbol ( ♮ ) — The &ldquo;Reset Button&rdquo;
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                The black key between <strong>F</strong> and <strong>G</strong> is 1 step above F (
-                <code>F#</code>) and also 1 step below G (<code>Gb</code>). They play the exact same
-                piano key! On naming flashcards, look at <em>which line or space</em> the notehead
-                sits on: if it&apos;s on the F space with a <code>#</code>, type <code>F#</code>.
+              <p className="text-xs leading-relaxed text-zinc-300">
+                A <strong>Natural sign (<Note>♮</Note>)</strong> cancels any previous sharp (
+                <Note>♯</Note>) or flat (<Note>♭</Note>) and restores the note to its plain
+                white-key pitch. You will run into it in <strong>two main situations</strong>:
               </p>
             </div>
-            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-              <h3 className="text-sm font-bold text-zinc-100">The Natural Symbol ( ♮ )</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                A <strong>Natural sign (♮)</strong> cancels an earlier sharp or flat and returns the
-                note to its plain white-key pitch (e.g., bringing <code>F#</code> back to plain{' '}
-                <code>F</code>).
-              </p>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {/* Case 1: Same measure cancellation */}
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-zinc-100">
+                      1. Cancelling a Sharp or Flat Earlier in the Same Measure
+                    </div>
+                    <p className="text-xs leading-relaxed text-zinc-400">
+                      Once a <Note>♯</Note> or <Note>♭</Note> appears on a note, it stays active for
+                      that same pitch <strong>for the rest of the measure</strong>. If the music
+                      wants plain <Note>F</Note> back before the next barline, it writes{' '}
+                      <Note>F♮</Note>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void playMelody(['F4', 'F#4', 'F4'], 80)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Hear F → F♯ → F♮
+                  </button>
+                </div>
+                <StaffDisplay
+                  clef="treble"
+                  events={[
+                    { notes: ['F4'], duration: 'q' },
+                    { notes: ['F#4'], duration: 'q' },
+                    { notes: ['Fn4'], duration: 'h' },
+                  ]}
+                  caption="F4 (plain) → F♯4 (raised) → F♮4 (natural cancels ♯ back to plain F4!)"
+                />
+              </div>
+
+              {/* Case 2: Overriding a Key Signature */}
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-zinc-100">
+                      2. Temporarily Overriding a Key Signature
+                    </div>
+                    <p className="text-xs leading-relaxed text-zinc-400">
+                      In keys like <strong>G Major</strong> (covered in Lesson 6), the{' '}
+                      <Note>♯</Note> at the start turns <em>every</em> <Note>F</Note> into{' '}
+                      <Note>F♯</Note> automatically. A <Note>♮</Note> temporarily overrides that
+                      rule for one measure so you play plain white-key <Note>F</Note>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void playMelody(['F#4', 'F4'], 80)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Hear F♯ → F♮
+                  </button>
+                </div>
+                <StaffDisplay
+                  clef="treble"
+                  keySignature="G"
+                  events={[
+                    { notes: ['F#4'], duration: 'h' },
+                    { notes: ['Fn4'], duration: 'h' },
+                  ]}
+                  caption="Key of G Major: F♯4 (from key signature) → F♮4 (overridden to plain F4)"
+                />
+              </div>
             </div>
+          </div>
+
+          {/* Enharmonics */}
+          <div className="rounded-2xl border border-emerald-500/25 bg-zinc-900/60 p-5">
+            <h3 className="text-sm font-bold text-emerald-300">
+              Why One Black Key Has Two Names (Enharmonics)
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+              The black key between <Note>F</Note> and <Note>G</Note> is 1 step above{' '}
+              <Note>F</Note> (<Note>F♯</Note>) and also 1 step below <Note>G</Note> (
+              <Note>G♭</Note>). They play the exact same piano key! On naming flashcards, look at{' '}
+              <em>which line or space</em> the notehead sits on: if it&apos;s on the <Note>F</Note>{' '}
+              space with a <Note>♯</Note>, answer <Note>F♯</Note> (typed <code>F#</code>); if
+              it&apos;s on the <Note>G</Note> line with a <Note>♭</Note>, answer <Note>G♭</Note>{' '}
+              (typed <code>Gb</code>).
+            </p>
           </div>
         </div>
       )}
@@ -1265,18 +1715,218 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
       {/* LESSON 5: INTERVALS & EAR TRAINING                                    */}
       {/* ===================================================================== */}
       {lesson === 'intervals' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
             <h2 className="text-base font-bold text-zinc-50">
-              Lesson 5: Intervals &amp; Training Your Ear
+              Lesson 5: Intervals — Major, Minor, Perfect &amp; How Names Work
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-              An <strong>interval</strong> is the distance between two pitches, counted in{' '}
-              <strong>semitones</strong> (half steps). Played one after another is called a{' '}
-              <strong>Melodic interval</strong>; played at the same time is a{' '}
-              <strong>Harmonic interval</strong>. Click any row below to hear both.
+              An <strong>interval</strong> is the pitch distance between two notes. Played one after
+              another is a <strong>Melodic interval</strong>; played together is a{' '}
+              <strong>Harmonic interval</strong>. Every interval name (like{' '}
+              <code className="text-violet-300">m2</code>, <code className="text-sky-300">M3</code>,
+              or <code className="text-emerald-300">P5</code>) is built from just{' '}
+              <strong>two simple steps</strong>: a <strong>Number</strong> and a{' '}
+              <strong>Quality</strong>.
             </p>
           </div>
+
+          {/* Step 1 + Step 2: How to get m2, M3, P5 etc. */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Step 1: The Number */}
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-indigo-300">
+                  Step 1: The Number (2nd, 3rd, 4th, 5th…) = Count Letter Names
+                </h3>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  Start on the lower note as <strong>1</strong> and count every letter name up to
+                  the higher note (ignoring sharps/flats for this step):
+                </p>
+
+                <div className="flex flex-wrap gap-1.5 pt-1 font-mono text-xs">
+                  {[
+                    ['1', 'C', 'Unison'],
+                    ['2', 'D', '2nd'],
+                    ['3', 'E', '3rd'],
+                    ['4', 'F', '4th'],
+                    ['5', 'G', '5th'],
+                    ['6', 'A', '6th'],
+                    ['7', 'B', '7th'],
+                    ['8', 'C', 'Octave'],
+                  ].map(([num, letter, ord]) => (
+                    <div
+                      key={`${num}-${letter}`}
+                      className="flex flex-col items-center rounded-lg border border-zinc-700/80 bg-zinc-950 px-2.5 py-1.5"
+                    >
+                      <span className="text-[10px] font-bold text-indigo-400">{ord}</span>
+                      <span className="text-sm font-bold text-zinc-100">{letter}</span>
+                      <span className="text-[10px] text-zinc-500">#{num}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  Example: <Note>C</Note> → <Note>E</Note> spans 3 letters (<Note>C</Note>–
+                  <Note>D</Note>–<Note>E</Note>) = a <strong className="text-zinc-200">3rd</strong>.{' '}
+                  <Note>C</Note> → <Note>E♭</Note> also spans 3 letters (<Note>C</Note>–
+                  <Note>D</Note>–<Note>E</Note>) = still a{' '}
+                  <strong className="text-zinc-200">3rd</strong>! To tell them apart, we need Step
+                  2.
+                </p>
+              </div>
+            </div>
+
+            {/* Step 2: The Quality (Major, Minor, Perfect) */}
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="space-y-2.5">
+                <h3 className="text-sm font-bold text-sky-300">
+                  Step 2: The Quality (Major, Minor, Perfect) = Exact Semitone Size
+                </h3>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  Think of Latin: <strong className="text-sky-300">Major (M) = &ldquo;larger&rdquo;</strong>{' '}
+                  and <strong className="text-violet-300">Minor (m) = &ldquo;smaller&rdquo;</strong>{' '}
+                  (always <strong>1 semitone narrower</strong> than Major).
+                </p>
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
+                    <div className="font-bold text-sky-200">
+                      Major (M) &amp; Minor (m) — used for 2nds, 3rds, 6ths, and 7ths
+                    </div>
+                    <p className="mt-1 leading-relaxed text-zinc-300">
+                      These four intervals come in <strong>two standard sizes</strong>: the wider{' '}
+                      <strong>Major (M)</strong> version (which naturally occurs in a Major scale
+                      from the root, e.g., <Note>C</Note> → <Note>E</Note> = 4 semitones) and the
+                      1-semitone smaller <strong>Minor (m)</strong> version (<Note>C</Note> →{' '}
+                      <Note>E♭</Note> = 3 semitones).
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                    <div className="font-bold text-emerald-200">
+                      Perfect (P) — used for Unisons (1), 4ths, 5ths, and Octaves (8)
+                    </div>
+                    <p className="mt-1 leading-relaxed text-zinc-300">
+                      There is <em>no</em> &ldquo;Major 5th&rdquo; or &ldquo;Minor 4th&rdquo;! 4ths,
+                      5ths, and Octaves have pure, open sound-wave ratios that feel neither happy
+                      nor sad—just stable and resonant—so they have{' '}
+                      <strong>one standard &ldquo;Perfect&rdquo; size</strong> (<code>P4</code> = 5,{' '}
+                      <code>P5</code> = 7, <code>P8</code> = 12 semitones).{' '}
+                      <span className="text-zinc-400">
+                        (Shrinking or stretching a Perfect interval by 1 semitone makes it{' '}
+                        <em>diminished</em> or <em>augmented</em>, like the 6-semitone Tritone.)
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Instant Audio Comparison: m3 vs M3 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                <span className="text-[11px] font-medium text-zinc-400">
+                  Hear the 1-semitone difference:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playArpeggio([60, 63], 0.35, '2n');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    m3: C → E♭ (3 semi · moody)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playArpeggio([60, 64], 0.35, '2n');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    M3: C → E (4 semi · bright)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Worked Example + Complete 1-to-12 Semitone Ladder */}
+          <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-100">
+                  Putting It Together: Complete 1–12 Semitone Cheat Sheet (from C4)
+                </h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Notice how every number either splits into a{' '}
+                  <span className="font-semibold text-violet-300">Minor</span> /{' '}
+                  <span className="font-semibold text-sky-300">Major</span> pair (2, 3, 6, 7) or
+                  stands alone as <span className="font-semibold text-emerald-300">Perfect</span>{' '}
+                  (4, 5, 8). Click any tile to hear it:
+                </p>
+              </div>
+              <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[11px] text-indigo-100">
+                <strong className="text-indigo-300">Worked Example (<Note>A4</Note> → <Note>C5</Note>):</strong>{' '}
+                ① Letters <Note>A</Note>–<Note>B</Note>–<Note>C</Note> = <strong>3rd</strong> · ②
+                Keys <Note>A</Note> → <Note>A♯</Note> → <Note>B</Note> → <Note>C</Note> ={' '}
+                <strong>3 semitones</strong> → <strong>Minor 3rd (m3)</strong>!
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {[
+                { semi: 1, sym: 'm2', name: 'Minor 2nd', to: 'D♭', midi: 61, kind: 'minor' },
+                { semi: 2, sym: 'M2', name: 'Major 2nd', to: 'D', midi: 62, kind: 'major' },
+                { semi: 3, sym: 'm3', name: 'Minor 3rd', to: 'E♭', midi: 63, kind: 'minor' },
+                { semi: 4, sym: 'M3', name: 'Major 3rd', to: 'E', midi: 64, kind: 'major' },
+                { semi: 5, sym: 'P4', name: 'Perfect 4th', to: 'F', midi: 65, kind: 'perfect' },
+                { semi: 6, sym: 'TT', name: 'Tritone (d5/A4)', to: 'F♯', midi: 66, kind: 'tritone' },
+                { semi: 7, sym: 'P5', name: 'Perfect 5th', to: 'G', midi: 67, kind: 'perfect' },
+                { semi: 8, sym: 'm6', name: 'Minor 6th', to: 'A♭', midi: 68, kind: 'minor' },
+                { semi: 9, sym: 'M6', name: 'Major 6th', to: 'A', midi: 69, kind: 'major' },
+                { semi: 10, sym: 'm7', name: 'Minor 7th', to: 'B♭', midi: 70, kind: 'minor' },
+                { semi: 11, sym: 'M7', name: 'Major 7th', to: 'B', midi: 71, kind: 'major' },
+                { semi: 12, sym: 'P8', name: 'Octave', to: 'C5', midi: 72, kind: 'perfect' },
+              ].map((row) => {
+                const color =
+                  row.kind === 'major'
+                    ? 'border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200'
+                    : row.kind === 'minor'
+                      ? 'border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-200'
+                      : row.kind === 'perfect'
+                        ? 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200'
+                        : 'border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200';
+                return (
+                  <button
+                    key={row.sym}
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playArpeggio([60, row.midi], 0.34, '2n');
+                    }}
+                    className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${color}`}
+                  >
+                    <div className="flex w-full items-baseline justify-between">
+                      <span className="font-mono text-sm font-bold">{row.sym}</span>
+                      <span className="font-mono text-[10px] opacity-80">{row.semi} semi</span>
+                    </div>
+                    <span className="mt-0.5 text-[11px] font-medium text-zinc-100">{row.name}</span>
+                    <span className="text-[10px] text-zinc-400">
+                      <Note>C</Note> → <Note>{row.to}</Note>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <h3 className="text-sm font-bold text-zinc-100">
+            Ear-Training Spotlight: The Core Intervals &amp; Famous Song Cues
+          </h3>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {INTERVAL_CARDS.map((iv) => (
@@ -1343,555 +1993,1131 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
       {/* ===================================================================== */}
       {/* LESSON 6: MAJOR SCALES & KEY SIGNATURES                               */}
       {/* ===================================================================== */}
-      {lesson === 'scales' && (
-        <div className="space-y-5">
-          {/* Intro */}
-          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
-            <h2 className="text-base font-bold text-zinc-50">
-              Lesson 6: Major Scales &amp; Key Signatures
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-              A <strong>Scale</strong> is a 7-note musical alphabet built on a fixed pattern of{' '}
-              <strong>Whole steps (W = 2 keys)</strong> and{' '}
-              <strong>Half steps (H = 1 key)</strong>. Every <strong>Major Scale</strong> follows
-              the exact same recipe:{' '}
-              <code className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono font-bold text-indigo-200">
-                W – W – H – W – W – W – H
-              </code>
-              . Each note in the scale gets a number from <strong>1 to 7</strong> (its{' '}
-              <em>scale degree</em>)—which is what unlocks chords and Roman numerals in Lesson 7!
-            </p>
-          </div>
+      {lesson === 'scales' && (() => {
+        const activeScale =
+          SCALE_EXPLORER_OPTIONS.find((s) => s.id === selectedScaleId) ?? SCALE_EXPLORER_OPTIONS[0];
+        const scaleHighlights: Record<number, PianoHighlight> = {};
+        activeScale.midis.forEach((midi, idx) => {
+          const disp = activeScale.display[idx];
+          const isSharp = disp.includes('♯');
+          const isFlat = disp.includes('♭');
+          scaleHighlights[midi] = {
+            badge: String(idx + 1),
+            label: disp,
+            tone: idx === 0 || idx === 7 ? 'root' : isSharp ? 'sharp' : isFlat ? 'flat' : 'scale',
+          };
+        });
 
-          {/* C Major vs G Major Scale Comparison */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-500/30 bg-zinc-900/60 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-sky-300">
-                    C Major Scale (0 Sharps, 0 Flats)
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-300">
-                    Starting on <strong>C</strong> and following <code>W–W–H–W–W–W–H</code> lands
-                    exclusively on white keys: <code>1:C · 2:D · 3:E · 4:F · 5:G · 6:A · 7:B</code>.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void playMelody(['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'], 120)
-                  }
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Hear C Major
-                </button>
-              </div>
-              <StaffDisplay
-                clef="treble"
-                keySignature="C"
-                events={['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'].map((n) => ({
-                  notes: [n],
-                  duration: 'q',
-                }))}
-                caption="1:C — 2:D — 3:E — 4:F — 5:G — 6:A — 7:B — (8:C)"
-              />
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-zinc-900/60 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-emerald-300">
-                    G Major Scale (Why F Becomes F#!)
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-300">
-                    Start the exact same <code>W–W–H–W–W–W–H</code> recipe on <strong>G</strong>:
-                    step 7 must be 1 half step below G, so plain <code>F</code> gets raised to{' '}
-                    <strong className="text-emerald-200">F#</strong>!
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void playMelody(['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'], 120)
-                  }
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Hear G Major
-                </button>
-              </div>
-              <StaffDisplay
-                clef="treble"
-                keySignature="G"
-                events={['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'].map((n) => ({
-                  notes: [n],
-                  duration: 'q',
-                }))}
-                caption="Notice the # on the top F line at the start — every F in this key is automatically F#!"
-              />
-            </div>
-          </div>
-
-          {/* What Is a Key Signature + 2 Fast Tricks */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-              <h3 className="text-sm font-bold text-sky-300">
-                Shortcut 1: Identifying Sharp Keys (#)
-              </h3>
-              <p className="text-xs leading-relaxed text-zinc-300">
-                A <strong>Key Signature</strong> collects a scale&apos;s sharps or flats right after
-                the clef so they don&apos;t have to be repeated on every note. To name any{' '}
-                <strong>sharp key</strong>: look at the <strong>last (rightmost) sharp</strong> and
-                go <strong>up 1 half step</strong>:
+        return (
+          <div className="space-y-6">
+            {/* Intro */}
+            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+              <h2 className="text-base font-bold text-zinc-50">
+                Lesson 6: Major Scales &amp; Key Signatures
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+                A <strong>Scale</strong> is a 7-note musical alphabet built by climbing a fixed
+                pattern of <strong>Whole steps</strong> and <strong>Half steps</strong> from a
+                starting &ldquo;home&rdquo; note. Every <strong>Major Scale</strong> in the world
+                uses the exact same 7-step recipe—and each note gets a number from{' '}
+                <strong>1 to 7</strong> (its <em>scale degree</em>), which unlocks chords and Roman
+                numerals in Lesson 7!
               </p>
-              <ul className="space-y-1 font-mono text-xs text-zinc-200">
-                <li>
-                  • 1 sharp (<code>F#</code>) → up 1 half step ={' '}
-                  <strong className="text-sky-300">G Major</strong>
-                </li>
-                <li>
-                  • 2 sharps (<code>F#, C#</code>) → up from C# ={' '}
-                  <strong className="text-sky-300">D Major</strong>
-                </li>
-                <li>
-                  • 3 sharps (<code>F#, C#, G#</code>) → up from G# ={' '}
-                  <strong className="text-sky-300">A Major</strong>
-                </li>
-              </ul>
             </div>
 
-            <div className="space-y-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-              <h3 className="text-sm font-bold text-amber-300">
-                Shortcut 2: Identifying Flat Keys (b)
-              </h3>
-              <p className="text-xs leading-relaxed text-zinc-300">
-                To name any <strong>flat key</strong> with 2 or more flats, simply read the{' '}
-                <strong>second-to-last flat</strong>! (And just memorize 1 flat ={' '}
-                <strong className="text-amber-300">F Major</strong>):
-              </p>
-              <ul className="space-y-1 font-mono text-xs text-zinc-200">
-                <li>
-                  • 1 flat (<code>Bb</code>) → memorize:{' '}
-                  <strong className="text-amber-300">F Major</strong>
-                </li>
-                <li>
-                  • 2 flats (<code>Bb, Eb</code>) → 2nd-to-last is{' '}
-                  <strong className="text-amber-300">Bb Major</strong>
-                </li>
-                <li>
-                  • 3 flats (<code>Bb, Eb, Ab</code>) → 2nd-to-last is{' '}
-                  <strong className="text-amber-300">Eb Major</strong>
-                </li>
-              </ul>
-            </div>
-          </div>
+            {/* 1. Interactive Visual Major Scale Recipe + Piano Keyboard */}
+            <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-zinc-100">
+                    1. The Major Scale Formula (See It on the Piano!)
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 font-sans font-bold text-sky-200">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-sky-500 text-xs font-extrabold text-zinc-950">
+                        W
+                      </span>
+                      Whole Step = 2 keys (skip 1 key)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/55 bg-amber-500/20 px-2.5 py-1 font-sans font-bold text-amber-200">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-amber-400 text-xs font-extrabold text-zinc-950">
+                        H
+                      </span>
+                      Half Step = 1 key (touching neighbor)
+                    </span>
+                  </div>
+                </div>
 
-          {/* 7 Common Key Signatures Visual Gallery */}
-          <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
-            <h3 className="text-sm font-bold text-zinc-100">
-              The 7 Most Common Major Key Signatures
-            </h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  key: 'C',
-                  title: 'C Major',
-                  sub: '0 sharps/flats',
-                  notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
-                },
-                {
-                  key: 'G',
-                  title: 'G Major',
-                  sub: '1♯ · F#',
-                  notes: ['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'],
-                },
-                {
-                  key: 'D',
-                  title: 'D Major',
-                  sub: '2♯ · F#, C#',
-                  notes: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
-                },
-                {
-                  key: 'A',
-                  title: 'A Major',
-                  sub: '3♯ · F#, C#, G#',
-                  notes: ['A3', 'B3', 'C#4', 'D4', 'E4', 'F#4', 'G#4', 'A4'],
-                },
-                {
-                  key: 'F',
-                  title: 'F Major',
-                  sub: '1♭ · Bb',
-                  notes: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5', 'E5', 'F5'],
-                },
-                {
-                  key: 'Bb',
-                  title: 'Bb Major',
-                  sub: '2♭ · Bb, Eb',
-                  notes: ['Bb3', 'C4', 'D4', 'Eb4', 'F4', 'G4', 'A4', 'Bb4'],
-                },
-                {
-                  key: 'Eb',
-                  title: 'Eb Major',
-                  sub: '3♭ · Bb, Eb, Ab',
-                  notes: ['Eb4', 'F4', 'G4', 'Ab4', 'Bb4', 'C5', 'D5', 'Eb5'],
-                },
-              ].map((ks) => (
-                <div
-                  key={ks.key}
-                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-bold text-zinc-100">{ks.title}</div>
-                      <div className="font-mono text-[11px] text-indigo-300">{ks.sub}</div>
-                    </div>
+                {/* Scale Picker Pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {SCALE_EXPLORER_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSelectedScaleId(opt.id)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        selectedScaleId === opt.id
+                          ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => void playMelody([...activeScale.notes], 120)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Hear Scale
+                  </button>
+                </div>
+              </div>
+
+              {/* Compact High-Contrast Step Diagram (fits cleanly without horizontal scroll) */}
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/75 p-2.5 sm:p-3.5">
+                <div className="flex w-full items-center justify-between gap-0.5 sm:gap-1">
+                  {activeScale.display.map((noteLabel, idx) => {
+                    const step = MAJOR_SCALE_STEPS[idx];
+                    const isRoot = idx === 0 || idx === 7;
+                    const isSharp = noteLabel.includes('♯');
+                    const isFlat = noteLabel.includes('♭');
+                    return (
+                      <div
+                        key={`${noteLabel}-${idx}`}
+                        className={`flex items-center gap-0.5 sm:gap-1 ${step ? 'flex-1' : 'shrink-0'}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void playSinglePitch(activeScale.notes[idx])}
+                          className={`flex min-w-9 flex-1 flex-col items-center rounded-lg border px-1 py-1.5 transition sm:min-w-11 sm:px-2 ${
+                            isRoot
+                              ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100'
+                              : isSharp
+                                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                                : isFlat
+                                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                                  : 'border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-indigo-400'
+                          }`}
+                        >
+                          <span className="font-mono text-[9px] leading-none opacity-75">
+                            #{idx + 1}
+                          </span>
+                          <span className="mt-0.5 font-sans text-xs font-extrabold sm:text-sm">
+                            {noteLabel}
+                          </span>
+                        </button>
+
+                        {step && (
+                          <span
+                            title={step === 'W' ? 'Whole Step (2 keys)' : 'Half Step (1 key)'}
+                            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-sans text-[11px] font-black shadow-sm sm:h-7 sm:w-7 sm:text-xs ${
+                              step === 'W'
+                                ? 'border-sky-400/70 bg-sky-500/25 text-sky-200'
+                                : 'border-amber-400/80 bg-amber-400 text-zinc-950'
+                            }`}
+                          >
+                            {step}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Accompanied Interactive Piano Keyboard */}
+              <div className="space-y-2">
+                <LessonPianoDiagram highlights={scaleHighlights} />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <p className="leading-relaxed text-zinc-300">{activeScale.noteSummary}</p>
+                  <span className="shrink-0 text-[11px] text-zinc-500">
+                    Click any key on the piano to hear it
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Thorough Key Signatures Deep-Dive */}
+            <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-bold text-indigo-300">
+                  2. What Is a Key Signature — And Why Does Sheet Music Use One?
+                </h3>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  When a piece of music is &ldquo;in the <strong>key of D Major</strong>,&rdquo; it
+                  means two things: (1) <Note>D</Note> feels like musical &ldquo;home,&rdquo; and
+                  (2) the song draws its notes from the <strong>D Major scale</strong>, where every{' '}
+                  <Note>F</Note> is <Note>F♯</Note> and every <Note>C</Note> is <Note>C♯</Note>.
+                  Writing a <Note>♯</Note> symbol in front of every single <Note>F</Note> and{' '}
+                  <Note>C</Note> in a whole song would clutter the page—so composers group those
+                  sharps or flats <strong>once right after the clef</strong>. That cluster is the{' '}
+                  <strong className="text-indigo-200">Key Signature</strong>.
+                </p>
+              </div>
+
+              {/* Visual Before vs After Comparison */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-zinc-200">
+                      Without a Key Signature (Cluttered)
+                    </span>
+                    <span className="text-[11px] text-zinc-400">
+                      Must write <Note>♯</Note> on every <Note>F</Note> and <Note>C</Note>
+                    </span>
+                  </div>
+                  <StaffDisplay
+                    clef="treble"
+                    events={['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'].map((n) => ({
+                      notes: [n],
+                      duration: 'q',
+                    }))}
+                    caption="Accidentals repeated inside the music every time"
+                  />
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-emerald-500/35 bg-zinc-950/70 p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-300">
+                      With D Major Key Signature (Clean!)
+                    </span>
                     <button
                       type="button"
-                      onClick={() => void playMelody(ks.notes, 132)}
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:border-indigo-400"
+                      onClick={() =>
+                        void playMelody(['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'], 120)
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
                     >
-                      <Play className="h-2.5 w-2.5 fill-current text-indigo-400" />
-                      Scale
+                      <Play className="h-2.5 w-2.5 fill-current" />
+                      Hear D Major
                     </button>
                   </div>
-                  <StaffDisplay clef="treble" compact keySignature={ks.key} events={[]} />
+                  <StaffDisplay
+                    clef="treble"
+                    keySignature="D"
+                    events={['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'].map((n) => ({
+                      notes: [n],
+                      duration: 'q',
+                    }))}
+                    caption="F♯ and C♯ declared once at the start → applies to ALL F's & C's automatically!"
+                  />
                 </div>
-              ))}
+              </div>
+
+              {/* 3 Golden Rules */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950/65 p-3.5 text-xs">
+                  <div className="font-bold text-sky-300">Rule 1: Works in EVERY Octave</div>
+                  <p className="mt-1 leading-relaxed text-zinc-400">
+                    Even though the <Note>♯</Note> sits on the top <Note>F</Note> line (
+                    <Note>F5</Note>), it automatically sharpens every <Note>F</Note> on the staff
+                    (low <Note>F4</Note>, high <Note>F5</Note>, etc.) unless cancelled by a natural
+                    sign (<Note>♮</Note>).
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950/65 p-3.5 text-xs">
+                  <div className="font-bold text-amber-300">Rule 2: Never Mixed</div>
+                  <p className="mt-1 leading-relaxed text-zinc-400">
+                    A standard key signature contains <strong>only sharps</strong>,{' '}
+                    <strong>only flats</strong>, or <strong>nothing</strong> (C Major)—never both
+                    at the same time.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950/65 p-3.5 text-xs">
+                  <div className="font-bold text-emerald-300">Rule 3: Always One Fixed Order</div>
+                  <p className="mt-1 leading-relaxed text-zinc-400">
+                    Sharps and flats are <em>never</em> random. They are added in one exact,
+                    predictable order every single time—so counting them tells you which exact notes
+                    are changed!
+                  </p>
+                </div>
+              </div>
+
+              {/* Fixed Order of Sharps & Flats — Clearly Explained with Mapped Mnemonics */}
+              <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-zinc-100">
+                    Why Do Musicians Memorize the Order of Sharps &amp; Flats?
+                  </div>
+                  <p className="text-xs leading-relaxed text-zinc-300">
+                    On real sheet music, the <Note>♯</Note> and <Note>♭</Note> symbols at the start
+                    of the staff are tiny and packed tightly together. Instead of squinting at which
+                    line each symbol sits on, <strong>you just count how many symbols there are!</strong>{' '}
+                    Because music <strong>always</strong> adds sharps (and flats) in one strict
+                    order, the <strong>first letter of each word</strong> in the two memory
+                    sentences below instantly tells you <em>which notes</em> are altered:
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {/* Sharps Order */}
+                  <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+                    <div className="text-xs font-bold text-sky-300">
+                      Order of Sharps (♯) — Take the First Letter of Each Word
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {[
+                        { note: 'F♯', first: 'F', rest: 'ather' },
+                        { note: 'C♯', first: 'C', rest: 'harles' },
+                        { note: 'G♯', first: 'G', rest: 'oes' },
+                        { note: 'D♯', first: 'D', rest: 'own' },
+                        { note: 'A♯', first: 'A', rest: 'nd' },
+                        { note: 'E♯', first: 'E', rest: 'nds' },
+                        { note: 'B♯', first: 'B', rest: 'attle' },
+                      ].map((item, i) => (
+                        <div
+                          key={item.note}
+                          className="flex flex-col items-center rounded-lg border border-sky-500/35 bg-zinc-950 px-1 py-2 text-center"
+                        >
+                          <span className="font-mono text-[9px] text-zinc-500">#{i + 1}</span>
+                          <span className="text-xs font-extrabold text-sky-200">{item.note}</span>
+                          <span className="mt-1 text-[10px] leading-tight text-zinc-400">
+                            <strong className="text-sky-300 underline decoration-sky-400/60">
+                              {item.first}
+                            </strong>
+                            {item.rest}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-[11px] leading-relaxed text-zinc-300">
+                      <strong className="text-sky-200">How to use it:</strong> Count 3 sharps at the
+                      start? Say the first 3 words (<strong>F</strong>ather <strong>C</strong>harles{' '}
+                      <strong>G</strong>oes) → the 3 sharp notes are automatically{' '}
+                      <strong className="text-sky-200">F♯, C♯, G♯</strong>!
+                    </div>
+                  </div>
+
+                  {/* Flats Order */}
+                  <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                    <div className="text-xs font-bold text-amber-300">
+                      Order of Flats (♭) — The Exact Same Sentence Backwards!
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {[
+                        { note: 'B♭', first: 'B', rest: 'attle' },
+                        { note: 'E♭', first: 'E', rest: 'nds' },
+                        { note: 'A♭', first: 'A', rest: 'nd' },
+                        { note: 'D♭', first: 'D', rest: 'own' },
+                        { note: 'G♭', first: 'G', rest: 'oes' },
+                        { note: 'C♭', first: 'C', rest: "harles's" },
+                        { note: 'F♭', first: 'F', rest: 'ather' },
+                      ].map((item, i) => (
+                        <div
+                          key={item.note}
+                          className="flex flex-col items-center rounded-lg border border-amber-500/35 bg-zinc-950 px-1 py-2 text-center"
+                        >
+                          <span className="font-mono text-[9px] text-zinc-500">#{i + 1}</span>
+                          <span className="text-xs font-extrabold text-amber-200">{item.note}</span>
+                          <span className="mt-1 text-[10px] leading-tight text-zinc-400">
+                            <strong className="text-amber-300 underline decoration-amber-400/60">
+                              {item.first}
+                            </strong>
+                            {item.rest}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-[11px] leading-relaxed text-zinc-300">
+                      <strong className="text-amber-200">How to use it:</strong> Notice the first 4
+                      letters even spell <strong className="text-amber-200">B–E–A–D</strong>! Count
+                      2 flats? Say the first 2 words (<strong>B</strong>attle <strong>E</strong>nds)
+                      → always <strong className="text-amber-200">B♭, E♭</strong>!
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. How to Identify Which Major Key a Song Is In — Visual Step-by-Step */}
+            <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-bold text-zinc-100">
+                  3. Reading a Key Signature: How to Tell Which Major Key a Song Is In
+                </h3>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  Suppose you open a piece of sheet music and see sharps or flats sitting right
+                  after the clef. How do you quickly figure out its <strong>home note</strong> (for
+                  example, &ldquo;this song is in <strong>D Major</strong>&rdquo; or &ldquo;
+                  <strong>E♭ Major</strong>&rdquo;)? There are two simple visual tricks—one for
+                  sharp key signatures and one for flat key signatures (and{' '}
+                  <strong>0 sharps/flats is always C Major</strong>):
+                </p>
+              </div>
+
+              {/* 3A: Sharp Keys with real VexFlow Staff Visuals */}
+              <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-sky-300">
+                    Trick A · Sharp Keys (♯): Find the Last Sharp → Go Up 1 Half Step
+                  </h4>
+                  <p className="text-xs leading-relaxed text-zinc-300">
+                    <strong>How to do it:</strong> Look at the <strong>rightmost (last) sharp</strong>{' '}
+                    in the key signature, then move <strong>1 key to the right on the piano</strong>{' '}
+                    (up 1 half step). <strong>Why?</strong> Because in every sharp Major scale, the
+                    newest sharp is always note <strong>#7</strong>—which sits 1 half step right
+                    below the home note (<strong>#8 / #1</strong>)!
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {[
+                    {
+                      keySig: 'G',
+                      count: '1 Sharp',
+                      sharps: ['F♯'],
+                      lastSharp: 'F♯',
+                      result: 'G Major',
+                      stepExplain: 'F♯ + 1 half step → G',
+                    },
+                    {
+                      keySig: 'D',
+                      count: '2 Sharps',
+                      sharps: ['F♯', 'C♯'],
+                      lastSharp: 'C♯',
+                      result: 'D Major',
+                      stepExplain: 'C♯ + 1 half step → D',
+                    },
+                    {
+                      keySig: 'A',
+                      count: '3 Sharps',
+                      sharps: ['F♯', 'C♯', 'G♯'],
+                      lastSharp: 'G♯',
+                      result: 'A Major',
+                      stepExplain: 'G♯ + 1 half step → A',
+                    },
+                  ].map((ex) => (
+                    <div
+                      key={ex.result}
+                      className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono text-zinc-400">{ex.count}</span>
+                        <span className="rounded-md bg-sky-500/20 px-2 py-0.5 font-bold text-sky-200">
+                          = {ex.result}
+                        </span>
+                      </div>
+
+                      <StaffDisplay clef="treble" compact keySignature={ex.keySig} events={[]} />
+
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-zinc-400">① Sharps:</span>
+                          {ex.sharps.map((sh, i) => {
+                            const isLast = i === ex.sharps.length - 1;
+                            return (
+                              <span
+                                key={sh}
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                                  isLast
+                                    ? 'border-sky-400 bg-sky-500/25 text-sky-100'
+                                    : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                                }`}
+                              >
+                                {sh}
+                              </span>
+                            );
+                          })}
+                          <span className="text-[10px] text-sky-300">(last)</span>
+                        </div>
+                        <div className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-sky-200">
+                          ② {ex.stepExplain} → <strong>{ex.result}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3B: Flat Keys with real VexFlow Staff Visuals */}
+              <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-amber-300">
+                    Trick B · Flat Keys (♭): Just Read the Second-to-Last Flat!
+                  </h4>
+                  <p className="text-xs leading-relaxed text-zinc-300">
+                    <strong>How to do it:</strong> Whenever you see <strong>2 or more flats</strong>
+                    , don&apos;t move up or down at all—just look at the{' '}
+                    <strong>second-to-last flat</strong> (the one right before the rightmost flat).
+                    Its letter name <em>literally is</em> the name of the Major key! The only one to
+                    memorize by heart is <strong>1 flat (B♭) = F Major</strong> (because with only
+                    one flat, there is no second-to-last flat).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {[
+                    {
+                      keySig: 'F',
+                      count: '1 Flat',
+                      flats: ['B♭'],
+                      targetIdx: -1,
+                      result: 'F Major',
+                      stepExplain: 'Special case (only 1 flat) → memorize F Major',
+                    },
+                    {
+                      keySig: 'Bb',
+                      count: '2 Flats',
+                      flats: ['B♭', 'E♭'],
+                      targetIdx: 0,
+                      result: 'B♭ Major',
+                      stepExplain: '2nd-to-last flat is B♭ → B♭ Major',
+                    },
+                    {
+                      keySig: 'Eb',
+                      count: '3 Flats',
+                      flats: ['B♭', 'E♭', 'A♭'],
+                      targetIdx: 1,
+                      result: 'E♭ Major',
+                      stepExplain: '2nd-to-last flat is E♭ → E♭ Major',
+                    },
+                  ].map((ex) => (
+                    <div
+                      key={ex.result}
+                      className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono text-zinc-400">{ex.count}</span>
+                        <span className="rounded-md bg-amber-500/20 px-2 py-0.5 font-bold text-amber-200">
+                          = {ex.result}
+                        </span>
+                      </div>
+
+                      <StaffDisplay clef="treble" compact keySignature={ex.keySig} events={[]} />
+
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-zinc-400">① Flats:</span>
+                          {ex.flats.map((fl, i) => {
+                            const isTarget = i === ex.targetIdx;
+                            return (
+                              <span
+                                key={fl}
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                                  isTarget
+                                    ? 'border-amber-400 bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/50'
+                                    : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                                }`}
+                              >
+                                {fl}
+                              </span>
+                            );
+                          })}
+                          {ex.targetIdx >= 0 && (
+                            <span className="text-[10px] text-amber-300">(2nd-to-last)</span>
+                          )}
+                        </div>
+                        <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-amber-200">
+                          ② {ex.stepExplain}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 4. 7 Common Key Signatures Visual Gallery */}
+            <div className="space-y-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+              <h3 className="text-sm font-bold text-zinc-100">
+                4. Visual Gallery: The 7 Most Common Major Key Signatures
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    key: 'C',
+                    title: 'C Major',
+                    sub: '0 sharps / flats',
+                    kind: 'none' as const,
+                    notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
+                  },
+                  {
+                    key: 'G',
+                    title: 'G Major',
+                    sub: '1♯ · F♯',
+                    kind: 'sharp' as const,
+                    notes: ['G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5'],
+                  },
+                  {
+                    key: 'D',
+                    title: 'D Major',
+                    sub: '2♯ · F♯, C♯',
+                    kind: 'sharp' as const,
+                    notes: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
+                  },
+                  {
+                    key: 'A',
+                    title: 'A Major',
+                    sub: '3♯ · F♯, C♯, G♯',
+                    kind: 'sharp' as const,
+                    notes: ['A3', 'B3', 'C#4', 'D4', 'E4', 'F#4', 'G#4', 'A4'],
+                  },
+                  {
+                    key: 'F',
+                    title: 'F Major',
+                    sub: '1♭ · B♭',
+                    kind: 'flat' as const,
+                    notes: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5', 'E5', 'F5'],
+                  },
+                  {
+                    key: 'Bb',
+                    title: 'B♭ Major',
+                    sub: '2♭ · B♭, E♭',
+                    kind: 'flat' as const,
+                    notes: ['Bb3', 'C4', 'D4', 'Eb4', 'F4', 'G4', 'A4', 'Bb4'],
+                  },
+                  {
+                    key: 'Eb',
+                    title: 'E♭ Major',
+                    sub: '3♭ · B♭, E♭, A♭',
+                    kind: 'flat' as const,
+                    notes: ['Eb4', 'F4', 'G4', 'Ab4', 'Bb4', 'C5', 'D5', 'Eb5'],
+                  },
+                ].map((ks) => (
+                  <div
+                    key={ks.key}
+                    className="flex flex-col justify-between gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-zinc-100">{ks.title}</div>
+                        <div
+                          className={`text-[11px] font-semibold ${
+                            ks.kind === 'sharp'
+                              ? 'text-sky-300'
+                              : ks.kind === 'flat'
+                                ? 'text-amber-300'
+                                : 'text-zinc-400'
+                          }`}
+                        >
+                          {ks.sub}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void playMelody(ks.notes, 132)}
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] font-semibold text-zinc-200 hover:border-indigo-400"
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current text-indigo-400" />
+                        Scale
+                      </button>
+                    </div>
+                    <StaffDisplay clef="treble" compact keySignature={ks.key} events={[]} />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ===================================================================== */}
       {/* LESSON 7: CHORDS & ROMAN NUMERAL PROGRESSIONS                         */}
       {/* ===================================================================== */}
-      {lesson === 'chords' && (
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
-            <h2 className="text-base font-bold text-zinc-50">
-              Lesson 7: Building Triads &amp; Understanding Roman Numerals
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-              A <strong>Triad</strong> is a 3-note chord built by stacking every other letter on the
-              staff (<strong>Root + 3rd + 5th</strong>—like <code>C – E – G</code>). Just one
-              semitone on the middle note changes the entire mood from bright <strong>Major</strong>{' '}
-              to moody <strong>Minor</strong>.
-            </p>
-          </div>
+      {lesson === 'chords' && (() => {
+        const activeKeyObj =
+          DIATONIC_KEYS.find((k) => k.key === selectedRomanKey) ?? DIATONIC_KEYS[0];
+        const activeChord = activeKeyObj.chords[selectedRomanIdx] ?? activeKeyObj.chords[0];
 
-          {/* Major vs Minor Triad Side-by-Side */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-500/30 bg-zinc-900/60 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-sky-300">
-                    Major Triad (Bright &amp; Happy)
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-300">
-                    Formula: <strong>Root + 4 semitones (M3) + 3 semitones (m3)</strong>. Written
-                    just as the letter: <code className="text-sky-200">C</code>,{' '}
-                    <code className="text-sky-200">F</code>, <code className="text-sky-200">G</code>.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await pianoAudio.unlock();
-                    pianoAudio.playChord([60, 64, 67], '2n', 0.8);
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Hear C Major
-                </button>
-              </div>
-              <StaffDisplay
-                clef="treble"
-                events={[{ notes: ['C4', 'E4', 'G4'], duration: 'w' }]}
-                caption="C Major Triad: C4 – E4 – G4"
-              />
-            </div>
+        // Scale degree indices used to build this triad ("Pick 1, skip 1, pick 1, skip 1, pick 1")
+        const pickedDegrees = new Set<number>([
+          activeChord.stepIdx,
+          (activeChord.stepIdx + 2) % 7,
+          (activeChord.stepIdx + 4) % 7,
+        ]);
 
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-violet-500/30 bg-zinc-900/60 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-violet-300">
-                    Minor Triad (Dark &amp; Moody)
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-300">
-                    Formula: <strong>Root + 3 semitones (m3) + 4 semitones (M3)</strong> — just
-                    lower the middle note by 1 half step! Written with lowercase{' '}
-                    <code className="text-violet-200">m</code>: <code>Cm</code>, <code>Am</code>,{' '}
-                    <code>Dm</code>.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await pianoAudio.unlock();
-                    pianoAudio.playChord([60, 63, 67], '2n', 0.8);
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Hear C Minor
-                </button>
-              </div>
-              <StaffDisplay
-                clef="treble"
-                events={[{ notes: ['C4', 'Eb4', 'G4'], duration: 'w' }]}
-                caption="C Minor Triad: C4 – Eb4 – G4 (only E → Eb changed!)"
-              />
-            </div>
-          </div>
+        const chordHighlights: Record<number, PianoHighlight> = {};
+        const roleBadges = ['R', '3', '5'];
+        const chordTone: PianoHighlight['tone'] =
+          activeChord.quality === 'Major'
+            ? 'scale'
+            : activeChord.quality === 'minor'
+              ? 'minor'
+              : 'dim';
+        activeChord.midis.forEach((midi, idx) => {
+          const prettyLabel = formatNoteSymbol(activeChord.notes[idx].replace(/\d+$/, ''));
+          chordHighlights[midi] = {
+            badge: roleBadges[idx],
+            label: prettyLabel,
+            tone:
+              idx === 0
+                ? 'root'
+                : prettyLabel.includes('♯')
+                  ? 'sharp'
+                  : prettyLabel.includes('♭')
+                    ? 'flat'
+                    : chordTone,
+          };
+        });
 
-          {/* Crystal-Clear Explanation of What Roman Numerals Actually Mean */}
-          <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-bold text-emerald-300">
-                What Do Roman Numerals (ii, IV, V, vi) Actually Mean?
-              </h3>
-              <p className="text-xs leading-relaxed text-zinc-300">
-                A Roman numeral tells you <strong>two things at once</strong>:
+        return (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+              <h2 className="text-base font-bold text-zinc-50">
+                Lesson 7: Building Triads &amp; Understanding Roman Numerals
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+                A <strong>Triad</strong> is a 3-note chord built by stacking every other letter on
+                the staff (<strong>Root + 3rd + 5th</strong>—like <Note>C</Note> – <Note>E</Note> –{' '}
+                <Note>G</Note>). Just one semitone on the middle note changes the entire mood from
+                bright <strong>Major</strong> to moody <strong>Minor</strong>.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {/* Rule 1: The Number */}
-              <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
-                <div className="text-xs font-bold text-indigo-300">
-                  1. The Number = Which Scale Note the Chord Starts On
-                </div>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  Remember the 7 numbered notes of a Major scale from Lesson 6? In{' '}
-                  <strong>C Major</strong>, they are:
-                </p>
-                <div className="flex flex-wrap gap-1.5 font-mono text-xs">
-                  {[
-                    ['1', 'C'],
-                    ['2', 'D'],
-                    ['3', 'E'],
-                    ['4', 'F'],
-                    ['5', 'G'],
-                    ['6', 'A'],
-                    ['7', 'B'],
-                  ].map(([num, letter]) => (
-                    <span
-                      key={num}
-                      className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200"
-                    >
-                      <span className="text-indigo-400">{num}</span>={letter}
-                    </span>
-                  ))}
-                </div>
-                <p className="text-xs text-zinc-400">
-                  So <strong>I</strong> is a chord built on note <strong>#1</strong> (C),{' '}
-                  <strong>ii</strong> is built on note <strong>#2</strong> (D),{' '}
-                  <strong>IV</strong> is built on note <strong>#4</strong> (F), and{' '}
-                  <strong>V</strong> is built on note <strong>#5</strong> (G).
-                </p>
-              </div>
-
-              {/* Rule 2: Uppercase vs Lowercase */}
-              <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
-                <div className="text-xs font-bold text-emerald-300">
-                  2. Uppercase vs. Lowercase = Major vs. Minor (Happens Automatically!)
-                </div>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  If you build a 3-note chord on each step using <em>only the notes in that scale</em>{' '}
-                  (e.g., only white keys in C Major), the spacing automatically makes some Major and
-                  others minor:
-                </p>
-                <ul className="space-y-1 text-xs text-zinc-300">
-                  <li>
-                    • Start on <strong>#4 (F)</strong> → <code>F – A – C</code>: F to A is{' '}
-                    <strong>4 semitones (Major 3rd)</strong> → naturally <strong>Major</strong> →{' '}
-                    <strong className="font-serif text-sky-300">IV</strong> (uppercase).
-                  </li>
-                  <li>
-                    • Start on <strong>#2 (D)</strong> → <code>D – F – A</code>: D to F is only{' '}
-                    <strong>3 semitones (Minor 3rd)</strong> → naturally <strong>minor</strong> →{' '}
-                    <strong className="font-serif text-violet-300">ii</strong> (lowercase).
-                  </li>
-                  <li>
-                    • Start on <strong>#7 (B)</strong> → <code>B – D – F</code>: two minor 3rds
-                    stacked (3 + 3) → tense <strong>diminished</strong> →{' '}
-                    <strong className="font-serif text-amber-300">vii°</strong>.
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Interactive 7-chord Diatonic Row in C Major */}
-            <div className="space-y-2">
-              <div className="text-xs text-zinc-400">
-                Because every Major scale uses the same <code>W–W–H–W–W–W–H</code> spacing, this
-                exact pattern (<strong className="text-zinc-200">I – ii – iii – IV – V – vi – vii°</strong>)
-                holds true in <strong>every Major key</strong>. Click any chord in C Major to hear it:
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                {[
-                  { numeral: 'I', step: '#1', chord: 'C', quality: 'Major', midis: [60, 64, 67], major: true },
-                  { numeral: 'ii', step: '#2', chord: 'Dm', quality: 'minor', midis: [62, 65, 69], major: false },
-                  { numeral: 'iii', step: '#3', chord: 'Em', quality: 'minor', midis: [64, 67, 71], major: false },
-                  { numeral: 'IV', step: '#4', chord: 'F', quality: 'Major', midis: [65, 69, 72], major: true },
-                  { numeral: 'V', step: '#5', chord: 'G', quality: 'Major', midis: [67, 71, 74], major: true },
-                  { numeral: 'vi', step: '#6', chord: 'Am', quality: 'minor', midis: [69, 72, 76], major: false },
-                  { numeral: 'vii°', step: '#7', chord: 'Bdim', quality: 'dim', midis: [71, 74, 77], major: false },
-                ].map((d) => (
+            {/* Major vs Minor Triad Side-by-Side */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-sky-500/30 bg-zinc-900/60 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-sky-300">
+                      Major Triad (Bright &amp; Happy)
+                    </h3>
+                    <p className="mt-1 text-xs text-zinc-300">
+                      Formula: <strong>Root + 4 semitones (M3) + 3 semitones (m3)</strong>. Written
+                      just as the letter: <Note>C</Note>, <Note>F</Note>, <Note>G</Note>.
+                    </p>
+                  </div>
                   <button
-                    key={d.numeral}
                     type="button"
                     onClick={async () => {
                       await pianoAudio.unlock();
-                      pianoAudio.playChord(d.midis, '2n', 0.78);
+                      pianoAudio.playChord([60, 64, 67], '2n', 0.8);
                     }}
-                    className={`flex flex-col items-center rounded-xl border p-3 transition ${
-                      d.major
-                        ? 'border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20'
-                        : 'border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20'
-                    }`}
-                  >
-                    <span className="font-mono text-[10px] text-zinc-500">{d.step}</span>
-                    <span className="font-serif text-base font-bold text-zinc-100">{d.numeral}</span>
-                    <span className="font-mono text-xs font-semibold text-indigo-300">{d.chord}</span>
-                    <span className="text-[10px] text-zinc-400">{d.quality}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Transposition Payoff: Hear ii - V - I in 3 keys */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3">
-              <div className="space-y-0.5 text-xs">
-                <div className="font-semibold text-emerald-300">
-                  3. The Payoff: One Formula Works in Every Key
-                </div>
-                <p className="text-zinc-400">
-                  Hear how <strong className="text-zinc-200">ii – V – I</strong> gives the exact
-                  same musical resolution whether you play it in C, G, or F Major:
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  {
-                    label: 'In C (Dm → G → C)',
-                    steps: [
-                      { midis: [62, 65, 69], beats: 1.2 },
-                      { midis: [67, 71, 74], beats: 1.2 },
-                      { midis: [60, 64, 67], beats: 2 },
-                    ],
-                  },
-                  {
-                    label: 'In G (Am → D → G)',
-                    steps: [
-                      { midis: [69, 72, 76], beats: 1.2 },
-                      { midis: [62, 66, 69], beats: 1.2 },
-                      { midis: [67, 71, 74], beats: 2 },
-                    ],
-                  },
-                  {
-                    label: 'In F (Gm → C → F)',
-                    steps: [
-                      { midis: [67, 70, 74], beats: 1.2 },
-                      { midis: [60, 64, 67], beats: 1.2 },
-                      { midis: [65, 69, 72], beats: 2 },
-                    ],
-                  },
-                ].map((ex) => (
-                  <button
-                    key={ex.label}
-                    type="button"
-                    onClick={async () => {
-                      await pianoAudio.unlock();
-                      pianoAudio.playRhythmEvents(ex.steps, 96);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/15"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
                   >
                     <Play className="h-3 w-3 fill-current" />
-                    {ex.label}
+                    Hear C Major
                   </button>
-                ))}
+                </div>
+                <StaffDisplay
+                  clef="treble"
+                  events={[{ notes: ['C4', 'E4', 'G4'], duration: 'w' }]}
+                  caption="C Major Triad: C4 – E4 – G4"
+                />
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-violet-500/30 bg-zinc-900/60 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-violet-300">
+                      Minor Triad (Dark &amp; Moody)
+                    </h3>
+                    <p className="mt-1 text-xs text-zinc-300">
+                      Formula: <strong>Root + 3 semitones (m3) + 4 semitones (M3)</strong> — just
+                      lower the middle note by 1 half step! Written with lowercase{' '}
+                      <strong className="text-violet-200">m</strong>: <Note>Cm</Note>,{' '}
+                      <Note>Am</Note>, <Note>Dm</Note>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playChord([60, 63, 67], '2n', 0.8);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Hear C Minor
+                  </button>
+                </div>
+                <StaffDisplay
+                  clef="treble"
+                  events={[{ notes: ['C4', 'Eb4', 'G4'], duration: 'w' }]}
+                  caption="C Minor Triad: C4 – E♭4 – G4 (only E → E♭ changed!)"
+                />
               </div>
             </div>
-          </div>
 
-          {/* 3 Iconic Progressions */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {[
-              {
-                title: 'ii – V – I (Jazz & Pop Turnaround)',
-                chords: 'Dm → G → C (Key of C)',
-                events: [
-                  { notes: ['D4', 'F4', 'A4'], duration: 'h' },
-                  { notes: ['G4', 'B4', 'D5'], duration: 'h' },
-                  { notes: ['C4', 'E4', 'G4'], duration: 'w' },
-                ],
-                steps: [
-                  { midis: [62, 65, 69], beats: 1.5 },
-                  { midis: [67, 71, 74], beats: 1.5 },
-                  { midis: [60, 64, 67], beats: 2.5 },
-                ],
-              },
-              {
-                title: 'I – IV – V – I (Classic Resolution)',
-                chords: 'C → F → G → C (Key of C)',
-                events: [
-                  { notes: ['C4', 'E4', 'G4'], duration: 'h' },
-                  { notes: ['F4', 'A4', 'C5'], duration: 'h' },
-                  { notes: ['G4', 'B4', 'D5'], duration: 'h' },
-                  { notes: ['C4', 'E4', 'G4'], duration: 'h' },
-                ],
-                steps: [
-                  { midis: [60, 64, 67], beats: 1.5 },
-                  { midis: [65, 69, 72], beats: 1.5 },
-                  { midis: [67, 71, 74], beats: 1.5 },
-                  { midis: [60, 64, 67], beats: 2 },
-                ],
-              },
-              {
-                title: 'I – V – vi – IV (Pop Anthem)',
-                chords: 'C → G → Am → F (Key of C)',
-                events: [
-                  { notes: ['C4', 'E4', 'G4'], duration: 'h' },
-                  { notes: ['G4', 'B4', 'D5'], duration: 'h' },
-                  { notes: ['A4', 'C5', 'E5'], duration: 'h' },
-                  { notes: ['F4', 'A4', 'C5'], duration: 'h' },
-                ],
-                steps: [
-                  { midis: [60, 64, 67], beats: 1.5 },
-                  { midis: [67, 71, 74], beats: 1.5 },
-                  { midis: [69, 72, 76], beats: 1.5 },
-                  { midis: [65, 69, 72], beats: 2 },
-                ],
-              },
-            ].map((prog) => (
-              <div
-                key={prog.title}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4"
-              >
-                <div>
-                  <h4 className="text-sm font-bold text-zinc-100">{prog.title}</h4>
-                  <p className="font-mono text-xs text-emerald-300">{prog.chords}</p>
-                </div>
-                <StaffDisplay clef="treble" compact events={prog.events} />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await pianoAudio.unlock();
-                    pianoAudio.playRhythmEvents(prog.steps, 96);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Hear Progression
-                </button>
+            {/* Visual Guide: Decoding Roman Numerals */}
+            <div className="space-y-5 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-5">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-bold text-emerald-300">
+                  How to Read Roman Numerals (I, ii, IV, V, vi) — Visual Guide
+                </h3>
+                <p className="text-xs leading-relaxed text-zinc-300">
+                  Instead of memorizing chords separately for every song key, musicians label each
+                  chord in a scale with a <strong>Roman numeral</strong>. Every Roman numeral packs{' '}
+                  <strong>two visual clues</strong> into one symbol:
+                </p>
               </div>
-            ))}
+
+              {/* Visual Anatomy Cards */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="flex items-center gap-4 rounded-xl border border-sky-500/35 bg-sky-500/10 p-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-sky-400/50 bg-zinc-950 font-serif text-2xl font-bold text-sky-200">
+                    IV
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-sky-200">UPPERCASE = Major Chord</div>
+                    <div className="text-zinc-300">
+                      <strong>Number (4)</strong> = starts on scale note #4
+                    </div>
+                    <div className="font-mono text-[11px] text-sky-300">
+                      Spacing: 4 + 3 semitones (bright)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 rounded-xl border border-violet-500/35 bg-violet-500/10 p-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-violet-400/50 bg-zinc-950 font-serif text-2xl font-bold text-violet-200">
+                    ii
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-violet-200">lowercase = Minor Chord</div>
+                    <div className="text-zinc-300">
+                      <strong>Number (2)</strong> = starts on scale note #2
+                    </div>
+                    <div className="font-mono text-[11px] text-violet-300">
+                      Spacing: 3 + 4 semitones (moody)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-zinc-950 font-serif text-2xl font-bold text-amber-200">
+                    vii°
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-amber-200">lowercase + ° = Diminished</div>
+                    <div className="text-zinc-300">
+                      <strong>Number (7)</strong> = starts on scale note #7
+                    </div>
+                    <div className="font-mono text-[11px] text-amber-300">
+                      Spacing: 3 + 3 semitones (tense)
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Interactive Visual Diatonic Chord Explorer */}
+              <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-950/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-zinc-100">
+                      Interactive Explorer: Click Any Roman Numeral to See Why It&apos;s Major or
+                      Minor!
+                    </div>
+                    <p className="text-[11px] text-zinc-400">
+                      Every chord uses <em>only notes inside the scale</em> (pick 1, skip 1, pick 1,
+                      skip 1, pick 1). The piano&apos;s natural key spacing automatically makes{' '}
+                      <strong>I, IV, V</strong> Major and <strong>ii, iii, vi</strong> minor!
+                    </p>
+                  </div>
+
+                  {/* Key Switcher */}
+                  <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
+                    {DIATONIC_KEYS.map((k) => (
+                      <button
+                        key={k.key}
+                        type="button"
+                        onClick={() => setSelectedRomanKey(k.key)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                          selectedRomanKey === k.key
+                            ? 'bg-indigo-500 text-white'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {k.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 7 Selectable Roman Numeral Buttons */}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                  {activeKeyObj.chords.map((d, idx) => {
+                    const isSelected = idx === selectedRomanIdx;
+                    const baseStyle =
+                      d.quality === 'Major'
+                        ? isSelected
+                          ? 'border-sky-400 bg-sky-500/25 ring-2 ring-sky-400/40'
+                          : 'border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20'
+                        : d.quality === 'minor'
+                          ? isSelected
+                            ? 'border-violet-400 bg-violet-500/25 ring-2 ring-violet-400/40'
+                            : 'border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20'
+                          : isSelected
+                            ? 'border-amber-400 bg-amber-500/25 ring-2 ring-amber-400/40'
+                            : 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20';
+
+                    return (
+                      <button
+                        key={d.numeral}
+                        type="button"
+                        onClick={async () => {
+                          setSelectedRomanIdx(idx);
+                          await pianoAudio.unlock();
+                          pianoAudio.playChord(d.midis, '2n', 0.78);
+                        }}
+                        className={`flex flex-col items-center rounded-xl border p-2.5 transition ${baseStyle}`}
+                      >
+                        <span className="font-mono text-[10px] text-zinc-400">#{idx + 1}</span>
+                        <span className="font-serif text-lg font-bold text-zinc-50">
+                          {d.numeral}
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-indigo-200">
+                          {d.chord}
+                        </span>
+                        <span className="text-[10px] text-zinc-400">{d.quality}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Live Visual Breakdown for the Selected Roman Numeral */}
+                <div className="space-y-4 rounded-xl border border-zinc-800/90 bg-zinc-900/75 p-4">
+                  {/* Top Row: Scale "Pick 1, Skip 1" Strip + Formula Pill */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Step A · Pick every other note from {activeKeyObj.label}:
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {activeKeyObj.scaleNotes.map((letter, idx) => {
+                          const isRoot = idx === activeChord.stepIdx;
+                          const isPicked = pickedDegrees.has(idx);
+                          return (
+                            <div
+                              key={`${letter}-${idx}`}
+                              className={`flex flex-col items-center rounded-lg border px-2.5 py-1.5 font-mono text-xs transition ${
+                                isRoot
+                                  ? 'border-emerald-400 bg-emerald-500/25 font-bold text-emerald-100'
+                                  : isPicked
+                                    ? 'border-indigo-400 bg-indigo-500/25 font-bold text-indigo-100'
+                                    : 'border-zinc-800 bg-zinc-950/60 text-zinc-600'
+                              }`}
+                            >
+                              <span className="text-[9px]">#{idx + 1}</span>
+                              <span>{letter}</span>
+                              <span className="text-[9px] font-sans">
+                                {isRoot ? 'Root' : isPicked ? 'Pick' : 'skip'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await pianoAudio.unlock();
+                        pianoAudio.playChord(activeChord.midis, '2n', 0.8);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      Hear {activeChord.numeral} ({activeChord.chord})
+                    </button>
+                  </div>
+
+                  {/* Step B: Visual Semitone Gap Chain */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Step B · Count the semitones between the 3 notes:
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5 text-xs">
+                      <span className="rounded-lg border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-1 font-semibold">
+                        <Note>{activeChord.notes[0].replace(/\d+$/, '')}</Note>
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                          activeChord.gap1 === 4
+                            ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                            : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                        }`}
+                      >
+                        +{activeChord.gap1} semi ({activeChord.gap1 === 4 ? 'M3' : 'm3'}) →
+                      </span>
+                      <span className="rounded-lg border border-indigo-400/60 bg-indigo-500/20 px-2.5 py-1 font-semibold">
+                        <Note>{activeChord.notes[1].replace(/\d+$/, '')}</Note>
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                          activeChord.gap2 === 4
+                            ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                            : 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                        }`}
+                      >
+                        +{activeChord.gap2} semi ({activeChord.gap2 === 4 ? 'M3' : 'm3'}) →
+                      </span>
+                      <span className="rounded-lg border border-indigo-400/60 bg-indigo-500/20 px-2.5 py-1 font-semibold">
+                        <Note>{activeChord.notes[2].replace(/\d+$/, '')}</Note>
+                      </span>
+                      <span className="text-zinc-500">=</span>
+                      <span
+                        className={`rounded-lg border px-3 py-1 font-bold ${
+                          activeChord.quality === 'Major'
+                            ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                            : activeChord.quality === 'minor'
+                              ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
+                              : 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {activeChord.chord} ({activeChord.quality}) →{' '}
+                        <span className="font-serif text-sm">{activeChord.numeral}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Step C: Live Piano Keyboard + Sheet Music Side-by-Side */}
+                  <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-3">
+                    <div className="space-y-1.5 lg:col-span-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Step C · On the Piano (R = Root, 3 = 3rd, 5 = 5th):
+                      </div>
+                      <LessonPianoDiagram highlights={chordHighlights} />
+                    </div>
+                    <div className="space-y-1.5 lg:col-span-1">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        On the Staff:
+                      </div>
+                      <StaffDisplay
+                        clef="treble"
+                        compact
+                        keySignature={activeKeyObj.key}
+                        events={[{ notes: [...activeChord.notes], duration: 'w' }]}
+                        caption={`${activeChord.numeral} = ${activeChord.chord} (${activeChord.notes.map((n) => formatNoteSymbol(n.replace(/\d+$/, ''))).join('–')})`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transposition Payoff: Hear ii - V - I in 3 keys */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3">
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-semibold text-emerald-300">
+                    The Payoff: One Roman Numeral Pattern Works in Every Key
+                  </div>
+                  <p className="text-zinc-400">
+                    Hear how <strong className="text-zinc-200">ii – V – I</strong> gives the exact
+                    same musical resolution whether you play it in C, G, or F Major:
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    {
+                      label: 'In C (Dm → G → C)',
+                      steps: [
+                        { midis: [62, 65, 69], beats: 1.2 },
+                        { midis: [67, 71, 74], beats: 1.2 },
+                        { midis: [60, 64, 67], beats: 2 },
+                      ],
+                    },
+                    {
+                      label: 'In G (Am → D → G)',
+                      steps: [
+                        { midis: [69, 72, 76], beats: 1.2 },
+                        { midis: [62, 66, 69], beats: 1.2 },
+                        { midis: [67, 71, 74], beats: 2 },
+                      ],
+                    },
+                    {
+                      label: 'In F (Gm → C → F)',
+                      steps: [
+                        { midis: [67, 70, 74], beats: 1.2 },
+                        { midis: [60, 64, 67], beats: 1.2 },
+                        { midis: [65, 69, 72], beats: 2 },
+                      ],
+                    },
+                  ].map((ex) => (
+                    <button
+                      key={ex.label}
+                      type="button"
+                      onClick={async () => {
+                        await pianoAudio.unlock();
+                        pianoAudio.playRhythmEvents(ex.steps, 96);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/15"
+                    >
+                      <Play className="h-3 w-3 fill-current" />
+                      {ex.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Iconic Progressions */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {[
+                {
+                  title: 'ii – V – I (Jazz & Pop Turnaround)',
+                  chords: 'Dm → G → C (Key of C)',
+                  events: [
+                    { notes: ['D4', 'F4', 'A4'], duration: 'h' },
+                    { notes: ['G4', 'B4', 'D5'], duration: 'h' },
+                    { notes: ['C4', 'E4', 'G4'], duration: 'w' },
+                  ],
+                  steps: [
+                    { midis: [62, 65, 69], beats: 1.5 },
+                    { midis: [67, 71, 74], beats: 1.5 },
+                    { midis: [60, 64, 67], beats: 2.5 },
+                  ],
+                },
+                {
+                  title: 'I – IV – V – I (Classic Resolution)',
+                  chords: 'C → F → G → C (Key of C)',
+                  events: [
+                    { notes: ['C4', 'E4', 'G4'], duration: 'h' },
+                    { notes: ['F4', 'A4', 'C5'], duration: 'h' },
+                    { notes: ['G4', 'B4', 'D5'], duration: 'h' },
+                    { notes: ['C4', 'E4', 'G4'], duration: 'h' },
+                  ],
+                  steps: [
+                    { midis: [60, 64, 67], beats: 1.5 },
+                    { midis: [65, 69, 72], beats: 1.5 },
+                    { midis: [67, 71, 74], beats: 1.5 },
+                    { midis: [60, 64, 67], beats: 2 },
+                  ],
+                },
+                {
+                  title: 'I – V – vi – IV (Pop Anthem)',
+                  chords: 'C → G → Am → F (Key of C)',
+                  events: [
+                    { notes: ['C4', 'E4', 'G4'], duration: 'h' },
+                    { notes: ['G4', 'B4', 'D5'], duration: 'h' },
+                    { notes: ['A4', 'C5', 'E5'], duration: 'h' },
+                    { notes: ['F4', 'A4', 'C5'], duration: 'h' },
+                  ],
+                  steps: [
+                    { midis: [60, 64, 67], beats: 1.5 },
+                    { midis: [67, 71, 74], beats: 1.5 },
+                    { midis: [69, 72, 76], beats: 1.5 },
+                    { midis: [65, 69, 72], beats: 2 },
+                  ],
+                },
+              ].map((prog) => (
+                <div
+                  key={prog.title}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/60 p-4"
+                >
+                  <div>
+                    <h4 className="text-sm font-bold text-zinc-100">{prog.title}</h4>
+                    <p className="font-mono text-xs text-emerald-300">{prog.chords}</p>
+                  </div>
+                  <StaffDisplay clef="treble" compact events={prog.events} />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await pianoAudio.unlock();
+                      pianoAudio.playRhythmEvents(prog.steps, 96);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Hear Progression
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Sequential Lesson Footer Navigation */}
       <footer className="flex items-center justify-between gap-3 border-t border-zinc-800/80 pt-4">
@@ -1899,7 +3125,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
           {prevLesson && (
             <button
               type="button"
-              onClick={() => setLesson(prevLesson.id)}
+              onClick={() => handleSelectLesson(prevLesson.id)}
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -1911,7 +3137,7 @@ export function TheoryGuide({ hasActiveSession, onReturnToSession }: TheoryGuide
           {nextLesson && (
             <button
               type="button"
-              onClick={() => setLesson(nextLesson.id)}
+              onClick={() => handleSelectLesson(nextLesson.id)}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
             >
               Lesson {nextLesson.step}: {nextLesson.label}

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import {
   Accidental,
+  Articulation,
   Beam,
   Dot,
   Formatter,
+  ModifierPosition,
   Renderer,
   Stave,
   StaveConnector,
@@ -39,7 +41,7 @@ interface ParsedPitch {
   midi: number;
 }
 
-/** Converts scientific pitch like "F#4", "Bb3", "C4" into VexFlow key "f#/4", "bb/3", "c/4" */
+/** Converts scientific pitch like "F#4", "Bb3", "Fn4", "C4" into VexFlow key "f#/4", "bb/3", "f/4", "c/4" */
 function parsePitchForVexFlow(pitch: string): ParsedPitch {
   const match = /^([A-Ga-g])(##|bb|#|b|n)?(-?\d+)$/.exec(pitch.trim());
   if (!match) {
@@ -48,9 +50,10 @@ function parsePitchForVexFlow(pitch: string): ParsedPitch {
   const letter = match[1].toLowerCase();
   const accidental = match[2] ?? null;
   const octave = match[3];
-  const midi = Midi.toMidi(pitch) ?? 60;
+  const soundingAccidental = accidental && accidental !== 'n' ? accidental : '';
+  const midi = Midi.toMidi(`${letter.toUpperCase()}${soundingAccidental}${octave}`) ?? 60;
   return {
-    vfKey: `${letter}${accidental ?? ''}/${octave}`,
+    vfKey: `${letter}${soundingAccidental}/${octave}`,
     accidental,
     midi,
   };
@@ -114,6 +117,16 @@ function buildStaveNotes(
 
     if (ev.dotted) {
       Dot.buildAndAttach([note], { all: true });
+    }
+
+    if (!isRest && ev.staccato) {
+      // Place staccato dot on the notehead side (below for low/stem-up notes, above for high/stem-down notes)
+      const parsed = ev.notes.map(parsePitchForVexFlow);
+      const avgMidi =
+        parsed.length > 0 ? parsed.reduce((sum, p) => sum + p.midi, 0) / parsed.length : 67;
+      const middleLineMidi = clef === 'bass' ? 50 : clef === 'alto' ? 60 : 71;
+      const pos = avgMidi >= middleLineMidi ? ModifierPosition.ABOVE : ModifierPosition.BELOW;
+      note.addModifier(new Articulation('a.').setPosition(pos), 0);
     }
 
     staveNotes.push(note);

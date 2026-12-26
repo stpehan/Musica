@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ArrowLeft, BookMarked, CheckCircle2, Trophy, XCircle } from 'lucide-react';
 import { State } from 'ts-fsrs';
-import type { CardDefinition, CardProgress, SrsRating, UserSettings } from '../db/types';
+import type { CardDefinition, CardProgress, InputMode, SrsRating, UserSettings } from '../db/types';
 import { getEffectiveNowMs, recordCardReview } from '../engine/srs';
 import { StudyCard, type CardReviewMeta, type PianoInputHandle } from '../components/StudyCard';
 
@@ -43,6 +43,7 @@ export function StudySession({
   const [againCount, setAgainCount] = useState(0);
   const [goodOrBetterCount, setGoodOrBetterCount] = useState(0);
   const [stepCounter, setStepCounter] = useState(1);
+  const [lastInputMode, setLastInputMode] = useState<InputMode | null>(null);
 
   const currentItem = queue[0];
 
@@ -79,6 +80,7 @@ export function StudySession({
 
       const nextStep = stepCounter + 1;
       setStepCounter(nextStep);
+      setLastInputMode(card.inputMode);
 
       setQueue((prev) => {
         const rest = prev.slice(1);
@@ -167,6 +169,7 @@ export function StudySession({
         <StudyCard
           card={currentItem.card}
           instanceKey={currentItem.instanceKey}
+          previousInputMode={lastInputMode}
           progress={progressMap.get(currentItem.card.id)}
           remainingCount={queue.length}
           reviewedInSession={reviewedCount}

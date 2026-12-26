@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -8,11 +9,14 @@ import {
   HelpCircle,
   Keyboard,
   Layers,
+  ListChecks,
+  PenLine,
+  Piano,
   Volume2,
   XCircle,
 } from 'lucide-react';
 import { Midi } from 'tonal';
-import type { CardDefinition, CardProgress, SrsRating } from '../db/types';
+import type { CardDefinition, CardProgress, InputMode, SrsRating } from '../db/types';
 import { pianoAudio } from '../engine/audio';
 import { playCardAudio } from '../engine/curriculum';
 import {
@@ -40,6 +44,8 @@ export interface StudyCardProps {
   card: CardDefinition;
   /** Unique key per appearance (so re-queued intra-day cards cleanly reset state) */
   instanceKey: string;
+  /** Previous card's inputMode so switching into Play on Keys can pause QWERTY until ready */
+  previousInputMode?: InputMode | null;
   progress: CardProgress | undefined;
   remainingCount: number;
   reviewedInSession: number;
@@ -71,11 +77,49 @@ const MODULE_BADGE: Record<CardDefinition['module'], { label: string; classes: s
   },
 };
 
-const MODE_LABEL: Record<CardDefinition['inputMode'], string> = {
-  midi_or_qwerty: 'Play on Keys',
-  text: 'Type Answer',
-  multiple_choice: 'Quick Select',
-  rhythm_tap: 'Tap Rhythm',
+const MODE_THEME: Record<
+  CardDefinition['inputMode'],
+  {
+    label: string;
+    bannerTitle: string;
+    bannerSub: string;
+    cardAccent: string;
+    badgeClasses: string;
+    bannerClasses: string;
+  }
+> = {
+  midi_or_qwerty: {
+    label: 'Play on Piano',
+    bannerTitle: 'PLAY ON PIANO',
+    bannerSub: 'Use MIDI, QWERTY piano keys, or click the piano below',
+    cardAccent: 'border-indigo-500/35 border-t-4 border-t-indigo-500',
+    badgeClasses: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200',
+    bannerClasses: 'border-indigo-500/35 bg-indigo-500/12 text-indigo-100',
+  },
+  text: {
+    label: 'Type Answer',
+    bannerTitle: 'TYPE ANSWER',
+    bannerSub: 'Type the name in the box below and press Enter',
+    cardAccent: 'border-amber-500/35 border-t-4 border-t-amber-500',
+    badgeClasses: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
+    bannerClasses: 'border-amber-500/35 bg-amber-500/12 text-amber-100',
+  },
+  multiple_choice: {
+    label: 'Quick Select',
+    bannerTitle: 'QUICK SELECT',
+    bannerSub: 'Click an option below or press keys 1–4',
+    cardAccent: 'border-emerald-500/35 border-t-4 border-t-emerald-500',
+    badgeClasses: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
+    bannerClasses: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-100',
+  },
+  rhythm_tap: {
+    label: 'Tap Rhythm',
+    bannerTitle: 'TAP RHYTHM',
+    bannerSub: 'Tap along with the beat',
+    cardAccent: 'border-violet-500/35 border-t-4 border-t-violet-500',
+    badgeClasses: 'border-violet-500/40 bg-violet-500/15 text-violet-200',
+    bannerClasses: 'border-violet-500/35 bg-violet-500/12 text-violet-100',
+  },
 };
 
 const STATE_BADGE: Record<number, { label: string; classes: string }> = {
@@ -107,6 +151,7 @@ const RATING_STYLE: Record<SrsRating, { idle: string; suggested: string }> = {
 export function StudyCard({
   card,
   instanceKey,
+  previousInputMode = null,
   progress,
   remainingCount,
   reviewedInSession,
@@ -116,12 +161,19 @@ export function StudyCard({
   piano,
   onRate,
 }: StudyCardProps) {
+  const switchedIntoPiano =
+    card.inputMode === 'midi_or_qwerty' &&
+    previousInputMode !== null &&
+    previousInputMode !== 'midi_or_qwerty';
+
   const [status, setStatus] = useState<'answering' | 'correct' | 'revealed'>('answering');
   const [feedbackHint, setFeedbackHint] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
   const [usedHint, setUsedHint] = useState(false);
   const [resolvedMeta, setResolvedMeta] = useState<CardReviewMeta | null>(null);
   const [autoAdvanceCancelled, setAutoAdvanceCancelled] = useState(false);
+  const [pianoReady, setPianoReady] = useState(!switchedIntoPiano);
+  const [wrongModeNudge, setWrongModeNudge] = useState(false);
 
   const [textValue, setTextValue] = useState('');
   const textInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,6 +199,12 @@ export function StudyCard({
     setTextValue('');
     setSelectedChoice(null);
     setSequenceStepIndex(0);
+    const requiresReady =
+      card.inputMode === 'midi_or_qwerty' &&
+      previousInputMode !== null &&
+      previousInputMode !== 'midi_or_qwerty';
+    setPianoReady(!requiresReady);
+    setWrongModeNudge(false);
     const now = Date.now();
     cardShownAtRef.current = now;
     stepReadyAtRef.current = now;
@@ -156,8 +214,8 @@ export function StudyCard({
     // Clear logical held state without cutting ringing piano audio abruptly
     piano.clearInputStateOnly();
 
-    // Enable QWERTY piano only on playable cards while answering
-    piano.setQwertyActive(card.inputMode === 'midi_or_qwerty');
+    // Enable QWERTY piano only on playable cards when armed (pauses briefly after switching from Type/Choice)
+    piano.setQwertyActive(card.inputMode === 'midi_or_qwerty' && !requiresReady);
 
     // Auto-shift piano range so target notes/chords fit inside the visible 29-key window
     if (card.inputMode === 'midi_or_qwerty') {
@@ -190,17 +248,33 @@ export function StudyCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instanceKey]);
 
-  // Sync QWERTY piano & input guard when resuming from Theory Guide / Help modal
+  // Reset lingering notes when returning from Theory Guide / Help modal
   useEffect(() => {
     if (!isActive) return;
     stepReadyAtRef.current = Date.now();
     piano.clearInputStateOnly();
-    piano.setQwertyActive(card.inputMode === 'midi_or_qwerty' && status === 'answering');
     if (card.inputMode === 'text' && status === 'answering') {
       window.setTimeout(() => textInputRef.current?.focus(), 30);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, status, card.inputMode]);
+  }, [isActive]);
+
+  // Keep QWERTY piano synced cleanly with mode, status, and readiness without clearing active MIDI notes
+  useEffect(() => {
+    if (!isActive) return;
+    piano.setQwertyActive(card.inputMode === 'midi_or_qwerty' && status === 'answering' && pianoReady);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, status, card.inputMode, pianoReady]);
+
+  const armPiano = useCallback(() => {
+    setPianoReady(true);
+    setWrongModeNudge(false);
+    const now = Date.now();
+    cardShownAtRef.current = now;
+    stepReadyAtRef.current = now;
+    piano.clearInputStateOnly();
+    piano.setQwertyActive(true);
+  }, [piano]);
 
   const ratingPreviews = useMemo(
     () => getRatingPreviews(progress, effectiveNowMs),
@@ -289,6 +363,13 @@ export function StudyCard({
       return;
     }
 
+    // While waiting on the mode-switch safety gate, ignore QWERTY but allow direct USB MIDI or mouse clicks
+    if (!pianoReady) {
+      if (piano.lastEvent.source === 'qwerty') return;
+      setPianoReady(true);
+      setWrongModeNudge(false);
+    }
+
     const key = `${sequenceStepIndex}:${activeMidis.join(',')}`;
     if (key === lastEvaluatedMidisKeyRef.current) return;
 
@@ -340,6 +421,7 @@ export function StudyCard({
     piano,
     piano.activeNoteTheory.sortedMidis,
     piano.lastEvent,
+    pianoReady,
     sequenceStepIndex,
     status,
     usedHint,
@@ -428,6 +510,20 @@ export function StudyCard({
         return;
       }
 
+      // Mode-switch safety gate when switching from Type/Choice into Play on Piano
+      if (card.inputMode === 'midi_or_qwerty' && !pianoReady) {
+        if (e.code === 'Enter') {
+          e.preventDefault();
+          armPiano();
+          return;
+        }
+        if (/^Key[A-Z]$/.test(e.code)) {
+          e.preventDefault();
+          setWrongModeNudge(true);
+          return;
+        }
+      }
+
       if (card.inputMode === 'multiple_choice') {
         const choices = card.expectedAnswer.choices ?? [];
         const digitMap: Record<string, number> = {
@@ -446,7 +542,7 @@ export function StudyCard({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [card, handleChoicePick, handlePlayHint, isActive, status, submitRating, suggested]);
+  }, [armPiano, card, handleChoicePick, handlePlayHint, isActive, pianoReady, status, submitRating, suggested]);
 
   const staffFeedback: StaffFeedbackState =
     status === 'correct'
@@ -458,6 +554,7 @@ export function StudyCard({
   const moduleBadge = MODULE_BADGE[card.module];
   const moduleBadgeLabel =
     card.subTopic === 'ear-intervals' ? 'Ear Training' : moduleBadge.label;
+  const modeTheme = MODE_THEME[card.inputMode];
   const stateBadge = STATE_BADGE[progress?.state ?? 0] ?? STATE_BADGE[0];
   const isAudioOnlyHidden = Boolean(card.promptData.hideNotation && status === 'answering');
   const rangeStartName = Midi.midiToNoteName(piano.baseMidi, { sharps: true });
@@ -471,7 +568,9 @@ export function StudyCard({
     !resolvedMeta.usedHint;
 
   return (
-    <div className="flex flex-col gap-5 rounded-2xl border border-zinc-800/90 bg-zinc-900/65 p-5 shadow-xl shadow-black/30 sm:p-6">
+    <div
+      className={`flex flex-col gap-5 rounded-2xl border bg-zinc-900/65 p-5 shadow-xl shadow-black/30 sm:p-6 ${modeTheme.cardAccent}`}
+    >
       {/* Card Meta Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -485,8 +584,17 @@ export function StudyCard({
           >
             {moduleBadgeLabel}
           </span>
-          <span className="rounded-full border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
-            {MODE_LABEL[card.inputMode]}
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${modeTheme.badgeClasses}`}
+          >
+            {card.inputMode === 'midi_or_qwerty' ? (
+              <Piano className="h-3 w-3" />
+            ) : card.inputMode === 'text' ? (
+              <PenLine className="h-3 w-3" />
+            ) : (
+              <ListChecks className="h-3 w-3" />
+            )}
+            {modeTheme.label}
           </span>
           <span className="font-mono text-xs text-zinc-500">
             {remainingCount} left · {reviewedInSession} done
@@ -519,8 +627,21 @@ export function StudyCard({
         </div>
       </div>
 
-      {/* Prompt Heading */}
-      <div className="text-center">
+      {/* Distinct Mode Banner + Prompt Heading */}
+      <div className="flex flex-col items-center gap-2 text-center">
+        <div
+          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold tracking-wide ${modeTheme.bannerClasses}`}
+        >
+          {card.inputMode === 'midi_or_qwerty' ? (
+            <Piano className="h-3.5 w-3.5" />
+          ) : card.inputMode === 'text' ? (
+            <PenLine className="h-3.5 w-3.5" />
+          ) : (
+            <ListChecks className="h-3.5 w-3.5" />
+          )}
+          <span>{modeTheme.bannerTitle}</span>
+          <span className="hidden font-normal opacity-80 sm:inline">· {modeTheme.bannerSub}</span>
+        </div>
         <h2 className="text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">
           {card.promptData.label}
         </h2>
@@ -664,12 +785,12 @@ export function StudyCard({
             }
             autoComplete="off"
             spellCheck={false}
-            className="flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-medium text-zinc-100 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 disabled:opacity-60"
+            className="flex-1 rounded-xl border border-amber-500/45 bg-zinc-950 px-4 py-2.5 text-sm font-medium text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/25 disabled:opacity-60"
           />
           {status === 'answering' && (
             <button
               type="submit"
-              className="rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+              className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
             >
               Check
             </button>
@@ -679,10 +800,56 @@ export function StudyCard({
 
       {card.inputMode === 'midi_or_qwerty' && (
         <div className="space-y-3">
+          {status === 'answering' && !pianoReady && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition ${
+                wrongModeNudge
+                  ? 'border-amber-400/70 bg-amber-500/15 text-amber-100 ring-2 ring-amber-400/30'
+                  : 'border-indigo-500/45 bg-indigo-500/12 text-indigo-100'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 text-xs">
+                {wrongModeNudge ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                ) : (
+                  <Piano className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />
+                )}
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    {wrongModeNudge
+                      ? 'Typing is paused — this card asks you to Play on Piano!'
+                      : 'Switched to Play on Piano mode'}
+                  </div>
+                  <p className="opacity-85">
+                    QWERTY piano keys are paused so you don&apos;t accidentally type a note letter as
+                    a wrong key. Press <kbd className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd> or click{' '}
+                    <strong>Ready to Play</strong> (or click any key / play USB MIDI directly).
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={armPiano}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-400"
+              >
+                <Piano className="h-3.5 w-3.5" />
+                Ready to Play
+                <kbd className="rounded bg-indigo-700/80 px-1.5 py-0.5 font-mono text-[10px]">
+                  Enter
+                </kbd>
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
             <div className="flex items-center gap-2">
               <Keyboard className="h-3.5 w-3.5 text-indigo-400" />
-              <span>Play on MIDI, QWERTY, or click the piano below</span>
+              <span>
+                {!pianoReady && status === 'answering'
+                  ? 'QWERTY paused until ready · Click keys or use USB MIDI anytime'
+                  : 'Play on MIDI, QWERTY, or click the piano below'}
+              </span>
             </div>
 
             <div className="flex items-center gap-2">
