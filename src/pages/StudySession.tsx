@@ -20,7 +20,7 @@ export interface StudySessionProps {
   onPauseToDashboard: () => Promise<void>;
   /** Called when leaving after finishing all cards (clears finished session) */
   onFinishToDashboard: () => Promise<void>;
-  onOpenTheoryGuide: () => void;
+  onOpenTheoryGuide: (subTopic?: string) => void;
 }
 
 export function StudySession({
@@ -132,7 +132,7 @@ export function StudySession({
           className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Dashboard
+          Back to Flashcards
         </button>
 
         <div className="flex min-w-44 flex-1 items-center gap-3 px-2">
@@ -156,7 +156,7 @@ export function StudySession({
 
         <button
           type="button"
-          onClick={onOpenTheoryGuide}
+          onClick={() => onOpenTheoryGuide()}
           className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-indigo-500/40 hover:text-indigo-200"
         >
           <BookMarked className="h-3.5 w-3.5 text-indigo-400" />
@@ -178,6 +178,7 @@ export function StudySession({
           isActive={isActive}
           piano={piano}
           onRate={(rating, meta) => void handleRate(rating, meta)}
+          onOpenTheoryLesson={(subTopic) => onOpenTheoryGuide(subTopic)}
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-6 py-14 text-center">
@@ -201,7 +202,7 @@ export function StudySession({
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
           >
             <ArrowLeft className="h-4 w-4" />
-            Return to Dashboard
+            Return to Flashcards
           </button>
         </div>
       )}

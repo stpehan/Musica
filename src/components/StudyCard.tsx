@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -56,6 +57,7 @@ export interface StudyCardProps {
   isActive: boolean;
   piano: PianoInputHandle;
   onRate: (rating: SrsRating, meta: CardReviewMeta) => void;
+  onOpenTheoryLesson?: (subTopic: string) => void;
 }
 
 const MODULE_BADGE: Record<CardDefinition['module'], { label: string; classes: string }> = {
@@ -74,6 +76,10 @@ const MODULE_BADGE: Record<CardDefinition['module'], { label: string; classes: s
   progressions: {
     label: 'Progressions',
     classes: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  },
+  terminology: {
+    label: 'Terminology',
+    classes: 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-300',
   },
 };
 
@@ -170,6 +176,7 @@ export function StudyCard({
   isActive,
   piano,
   onRate,
+  onOpenTheoryLesson,
 }: StudyCardProps) {
   const switchedIntoPiano =
     card.inputMode === 'midi_or_qwerty' &&
@@ -646,6 +653,11 @@ export function StudyCard({
   const stateBadge = STATE_BADGE[progress?.state ?? 0] ?? STATE_BADGE[0];
   const isAudioOnlyHidden = Boolean(card.promptData.hideNotation && status === 'answering');
   const isSymbolOnlyPrompt = Boolean(card.promptData.chordPrompt && status === 'answering');
+  const hasAudioContent = Boolean(
+    (card.promptData.events && card.promptData.events.length > 0) ||
+      (card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length > 0) ||
+      (card.expectedAnswer.midiSequence && card.expectedAnswer.midiSequence.length > 0)
+  );
   const rangeStartName = Midi.midiToNoteName(piano.baseMidi, { sharps: true });
   const rangeEndName = Midi.midiToNoteName(Math.min(127, piano.baseMidi + 28), { sharps: true });
   const isAutoAdvancing =
@@ -666,7 +678,23 @@ export function StudyCard({
   const showSideBySideTextReveal =
     card.inputMode === 'text' && status !== 'answering' && revealedTargetMidis.size > 0;
 
-  const notationStageNode = isAudioOnlyHidden ? (
+  const notationStageNode = card.promptData.termPrompt ? (
+    <div className="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-fuchsia-500/30 bg-gradient-to-b from-fuchsia-950/35 via-indigo-950/30 to-zinc-950 px-6 py-6 text-center shadow-inner">
+      {card.promptData.termPrompt.badge && (
+        <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-fuchsia-200">
+          {card.promptData.termPrompt.badge}
+        </span>
+      )}
+      <div className="font-serif text-4xl font-extrabold tracking-tight text-zinc-50 sm:text-5xl">
+        {card.promptData.termPrompt.symbol}
+      </div>
+      {card.promptData.termPrompt.subtitle && (
+        <p className="text-xs font-medium text-zinc-300">
+          {card.promptData.termPrompt.subtitle}
+        </p>
+      )}
+    </div>
+  ) : isAudioOnlyHidden ? (
     <button
       type="button"
       onClick={handlePlayHint}
@@ -780,17 +808,19 @@ export function StudyCard({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePlayHint}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
-          >
-            <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
-            {card.promptData.hideNotation ? 'Replay Audio' : 'Hear Target'}
-            <kbd className="ml-0.5 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
-              Space
-            </kbd>
-          </button>
+          {hasAudioContent && (
+            <button
+              type="button"
+              onClick={handlePlayHint}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
+              {card.promptData.hideNotation ? 'Replay Audio' : 'Hear Target'}
+              <kbd className="ml-0.5 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
+                Space
+              </kbd>
+            </button>
+          )}
 
           {status === 'answering' && (
             <button
@@ -1069,6 +1099,17 @@ export function StudyCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {onOpenTheoryLesson && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTheoryLesson(card.subTopic)}
+                  title="Jump directly to the matching lesson in Theory Guide"
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-200 transition hover:bg-indigo-500/20"
+                >
+                  <BookOpen className="h-3 w-3" />
+                  Theory
+                </button>
+              )}
               {isAutoAdvancing && (
                 <button
                   type="button"

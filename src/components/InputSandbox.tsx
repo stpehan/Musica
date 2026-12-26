@@ -11,7 +11,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Midi } from 'tonal';
-import { pianoAudio } from '../engine/audio';
 import { MAX_OCTAVE_SHIFT, MIN_OCTAVE_SHIFT } from '../engine/qwerty';
 import type { PianoInputHandle } from './StudyCard';
 import { VirtualPiano } from './VirtualPiano';
@@ -37,7 +36,6 @@ export function InputSandbox({ piano }: InputSandboxProps) {
     pointerNoteOff,
     activeNoteTheory,
     lastEvent,
-    unlockAudio,
     timbre,
     setTimbre,
     samplerState,
@@ -53,23 +51,6 @@ export function InputSandbox({ piano }: InputSandboxProps) {
 
   const rangeStartName = Midi.midiToNoteName(baseMidi, { sharps: true });
   const rangeEndName = Midi.midiToNoteName(Math.min(127, baseMidi + 28), { sharps: true });
-
-  const playDemoCMajor = async () => {
-    await unlockAudio();
-    pianoAudio.playChord([60, 64, 67], '2n', 0.78);
-  };
-
-  const playDemoTwoFiveOne = async () => {
-    await unlockAudio();
-    pianoAudio.playRhythmEvents(
-      [
-        { midis: [62, 65, 69, 72], beats: 1 },
-        { midis: [59, 65, 67, 71], beats: 1 },
-        { midis: [60, 64, 67, 71], beats: 2 },
-      ],
-      96
-    );
-  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -125,26 +106,6 @@ export function InputSandbox({ piano }: InputSandboxProps) {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Quick Audio Preview Actions */}
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void playDemoCMajor()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
-              >
-                <Play className="h-3 w-3 fill-current text-indigo-400" />
-                C Maj
-              </button>
-              <button
-                type="button"
-                onClick={() => void playDemoTwoFiveOne()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
-              >
-                <Play className="h-3 w-3 fill-current text-indigo-400" />
-                ii–V–I
-              </button>
             </div>
           </div>
 

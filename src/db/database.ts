@@ -1,6 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { SUBTOPIC_CATALOG } from '../engine/curriculum';
-import type { BackupPayloadV1, CardProgress, ReviewLog, UserSettings } from './types';
+import { DRILL_TOPICS } from '../engine/drillGenerator';
+import type {
+  BackupPayloadV1,
+  CardProgress,
+  DrillTopicStatRecord,
+  ReviewLog,
+  UserSettings,
+} from './types';
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   id: 'default',
@@ -12,13 +19,19 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   qwertyLatchMode: false,
   autoAdvanceOnCleanPass: false,
   volumeDb: -4,
+  preferredTimbre: 'grand-piano',
   preferredMidiInputId: null,
+  drillEnabledTopics: DRILL_TOPICS.filter((t) => t.defaultEnabled).map((t) => t.id),
+  drillInputFilter: 'all',
+  drillAdvanceMode: 'auto',
+  drillAdaptiveWeighting: true,
 };
 
 class MusicTheorySRSDatabase extends Dexie {
   public cardProgress!: EntityTable<CardProgress, 'cardId'>;
   public reviewLogs!: EntityTable<ReviewLog, 'id'>;
   public settings!: EntityTable<UserSettings, 'id'>;
+  public drillStats!: EntityTable<DrillTopicStatRecord, 'topicId'>;
 
   constructor() {
     super('MusicTheorySRSDB');
@@ -26,6 +39,12 @@ class MusicTheorySRSDatabase extends Dexie {
       cardProgress: 'cardId, conceptId, dueDate, state',
       reviewLogs: '++id, cardId, conceptId, timestamp',
       settings: 'id',
+    });
+    this.version(2).stores({
+      cardProgress: 'cardId, conceptId, dueDate, state',
+      reviewLogs: '++id, cardId, conceptId, timestamp',
+      settings: 'id',
+      drillStats: 'topicId, lastPracticedAt',
     });
   }
 }
@@ -56,6 +75,32 @@ export async function getAllProgressMap(): Promise<Map<string, CardProgress>> {
   return new Map(rows.map((r) => [r.cardId, r]));
 }
 
+export async function getAllDrillStatsMap(): Promise<Map<string, DrillTopicStatRecord>> {
+  const rows = await db.drillStats.toArray();
+  return new Map(rows.map((r) => [r.topicId, r]));
+}
+
+export async function recordDrillAttempt(
+  topicId: string,
+  correctFirstTry: boolean,
+  currentStreak: number
+): Promise<DrillTopicStatRecord> {
+  const existing = await db.drillStats.get(topicId);
+  const next: DrillTopicStatRecord = {
+    topicId,
+    totalAnswered: (existing?.totalAnswered ?? 0) + 1,
+    correctFirstTry: (existing?.correctFirstTry ?? 0) + (correctFirstTry ? 1 : 0),
+    bestStreak: Math.max(existing?.bestStreak ?? 0, currentStreak),
+    lastPracticedAt: Date.now(),
+  };
+  await db.drillStats.put(next);
+  return next;
+}
+
+export async function resetDrillStats(): Promise<void> {
+  await db.drillStats.clear();
+}
+
 export async function getTodayReviewLogs(now = Date.now()): Promise<ReviewLog[]> {
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
@@ -68,10 +113,11 @@ export async function getTodayReviewLogs(now = Date.now()): Promise<ReviewLog[]>
 }
 
 export async function exportBackupPayload(): Promise<BackupPayloadV1> {
-  const [cardProgress, reviewLogs, settings] = await Promise.all([
+  const [cardProgress, reviewLogs, settings, drillStats] = await Promise.all([
     db.cardProgress.toArray(),
     db.reviewLogs.toArray(),
     getOrInitSettings(),
+    db.drillStats.toArray(),
   ]);
 
   return {
@@ -80,6 +126,7 @@ export async function exportBackupPayload(): Promise<BackupPayloadV1> {
     cardProgress,
     reviewLogs,
     settings,
+    drillStats,
   };
 }
 
@@ -129,17 +176,38 @@ export async function importBackupPayload(rawJson: string): Promise<{
       ? { ...DEFAULT_USER_SETTINGS, ...candidate.settings, id: 'default' }
       : { ...DEFAULT_USER_SETTINGS };
 
-  await db.transaction('rw', db.cardProgress, db.reviewLogs, db.settings, async () => {
-    await db.cardProgress.clear();
-    await db.reviewLogs.clear();
-    if (sanitizedProgress.length > 0) {
-      await db.cardProgress.bulkPut(sanitizedProgress);
+  const sanitizedDrillStats: DrillTopicStatRecord[] = Array.isArray(candidate.drillStats)
+    ? candidate.drillStats.filter(
+        (d): d is DrillTopicStatRecord =>
+          Boolean(d) &&
+          typeof d.topicId === 'string' &&
+          typeof d.totalAnswered === 'number' &&
+          typeof d.correctFirstTry === 'number'
+      )
+    : [];
+
+  await db.transaction(
+    'rw',
+    db.cardProgress,
+    db.reviewLogs,
+    db.settings,
+    db.drillStats,
+    async () => {
+      await db.cardProgress.clear();
+      await db.reviewLogs.clear();
+      await db.drillStats.clear();
+      if (sanitizedProgress.length > 0) {
+        await db.cardProgress.bulkPut(sanitizedProgress);
+      }
+      if (sanitizedLogs.length > 0) {
+        await db.reviewLogs.bulkAdd(sanitizedLogs);
+      }
+      if (sanitizedDrillStats.length > 0) {
+        await db.drillStats.bulkPut(sanitizedDrillStats);
+      }
+      await db.settings.put(nextSettings);
     }
-    if (sanitizedLogs.length > 0) {
-      await db.reviewLogs.bulkAdd(sanitizedLogs);
-    }
-    await db.settings.put(nextSettings);
-  });
+  );
 
   return {
     cardsRestored: sanitizedProgress.length,

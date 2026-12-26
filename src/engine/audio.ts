@@ -380,6 +380,45 @@ class PianoAudioEngine {
     }
   }
 
+  /**
+   * Plays an expressive sequence with exact per-event start times, durations, and velocities.
+   * Powers interactive Theory Guide demos (crescendo, sfz, accelerando, ritardando, staccato vs legato, trills, cadences).
+   */
+  public playTimedEvents(
+    events: Array<{ midis: number[]; startMs: number; durationSec: number; velocity?: number }>
+  ): void {
+    if (events.length === 0) return;
+    this.ensureGraph();
+    if (Tone.getContext().state !== 'running') {
+      void this.unlock();
+    }
+    this.stopScheduledPlayback();
+    const gen = this.playbackGeneration;
+
+    for (const ev of events) {
+      if (ev.midis.length === 0) continue;
+      const midisSnapshot = [...ev.midis];
+      const durSec = Math.max(0.06, ev.durationSec);
+      const velocity = Math.max(0.1, Math.min(1, ev.velocity ?? 0.78));
+      const startMs = Math.max(0, Math.round(ev.startMs));
+
+      const trigger = () => {
+        if (this.playbackGeneration !== gen) return;
+        const inst = this.getActiveInstrument();
+        if (!inst) return;
+        const notes = midisSnapshot.map((m) => Tone.Midi(m).toNote());
+        inst.triggerAttackRelease(notes, durSec, Tone.now(), velocity);
+      };
+
+      if (startMs === 0) {
+        trigger();
+      } else {
+        const timerId = window.setTimeout(trigger, startMs);
+        this.scheduledTimers.push(timerId);
+      }
+    }
+  }
+
   /** Plays a gentle, crisp upward pop for a correct flashcard answer without cutting piano audio. */
   public playCorrectFeedback(): void {
     this.ensureGraph();
