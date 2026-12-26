@@ -1,16 +1,16 @@
-# Music Theory Trainer — Architecture & Implementation Blueprint (v2)
+# Musica — Architecture & Implementation Blueprint (v3)
 
-> **Revision Notes (v2):** Incorporates architectural refinements from blueprint review: separates immutable curriculum definitions from IndexedDB SRS state, upgrades scheduling to `ts-fsrs` with sibling burying and daily new-card caps, adds ear-training / grand staff / chord sequence / multi-beat rhythm support to the schema, fixes FL-Studio QWERTY mapping & laptop key rollover via chord latch mode, documents MIDI/VexFlow/Tone.js browser edge cases, and moves interactive rhythm tapping to Milestone 5.
+> **Status:** **Phase 1 (Milestones 1–4 + Polish) Complete** and pushed to [stpehan/Musica](https://github.com/stpehan/Musica). Includes 131 flashcards across 9 Learning Topics organized into 4 collapsible skill pillars, a 7-lesson interactive Theory Guide, real Salamander Grand Piano audio, Web MIDI + FL-Studio QWERTY + Chord Latch input, `ts-fsrs` + Dexie.js local persistence, zero-install `serve.mjs` launcher, and offline PWA caching.
 
 ---
 
 ## 1. Project Overview & Philosophy
-* **Goal:** A personal, desktop-friendly, local-first music theory trainer built for rapid iteration, clean Git maintenance, and maximum retention.
+* **Goal:** A personal, desktop-friendly, local-first music theory and piano trainer designed for rapid iteration, clean Git maintenance, and real musical retention.
 * **Core Pedagogy (Flexible Learning Topics + FSRS):**
-  * **Spaced Repetition (`ts-fsrs`):** Modern Anki-grade scheduling (`Again`, `Hard`, `Good`, `Easy`) with proper `New / Learning / Review / Relearning` states and intra-day learning steps—no XP gimmicks or streak anxiety.
-  * **Multi-Modal Mastery with Sibling Burying:** One musical concept (`conceptId`, e.g., `triad-C-major`) is tested across **Piano/MIDI**, **Text Naming**, and **Audio Recognition (Ear Training)**. Sibling burying spaces modalities of the same concept apart so one card doesn't spoil another in the same session.
-  * **Learning Topics with Guardrails:** Toggle any topics on or off in the **Dashboard**, balanced by a configurable **daily new-card limit** (`newCardsPerDay`) so enabling several topics at once stays sustainable.
-  * **Built-In Theory Guide + Learn on Miss:** A dedicated **Theory Guide** reference page teaches staff reading, accidentals, rhythm symbols, and intervals with interactive audio demos, and every card carries an `explanation` revealed after answering.
+  * **Spaced Repetition (`ts-fsrs`):** Modern Anki-grade scheduling (`Again`, `Hard`, `Good`, `Easy`) with proper `New / Learning / Review / Relearning` states, intra-day learning steps, and a manual **Advance +1 Day** control—no XP gimmicks or streak anxiety.
+  * **Multi-Modal Mastery with Sibling Burying:** One musical concept (`conceptId`, e.g., `triad-C` or `note-treble-C4`) is tested across **Play on Keys**, **Type Answer**, **Quick Select**, and **Audio Recognition (Ear Training)**. Sibling burying spaces modalities of the same concept apart so one card doesn't spoil another in the same session.
+  * **Collapsible Skill Pillars + Starter Presets:** Topics are grouped by musical skill (**Reading & Notation**, **Rhythm & Timing**, **Chords & Harmony**, **Ear Training**) with `Beginner / Intermediate / Advanced` badges, 1-click presets (`Beginner 1 · Starter`, `Beginner 2 · Full Basics`, `Chords & Keys`, `All Topics`), and a configurable daily new-card cap.
+  * **Built-In Theory Guide + Learn on Miss:** A 7-lesson interactive **Theory Guide** teaches from absolute zero with live VexFlow symbols and click-to-hear audio, and every flashcard reveals a clear `explanation` after answering.
 
 ---
 
@@ -18,74 +18,47 @@
 
 | Layer | Technology | Why This Choice? |
 | :--- | :--- | :--- |
-| **Runtime / UI** | **React 19 + TypeScript + Vite** | Fast HMR, strict typing across music & SRS models, clean component architecture. |
-| **Desktop / Offline** | **PWA via `vite-plugin-pwa`** *(Optional later: Tauri)* | Reliable "Install as App" desktop window + offline caching for JS and audio assets. |
-| **Styling** | **Tailwind CSS v4 + Lucide Icons** | Dark-mode-first, minimal boilerplate, clean responsive piano & card layouts. |
-| **Sheet Music** | **VexFlow 4** | Crisp SVG notation (treble, bass, grand staff, chords, ties, dotted notes, rests, time signatures). |
-| **Music Theory** | **`tonal` (Tonal.js)** | Battle-tested chord detection, intervals, scales, Roman numerals, and dynamic answer normalization. |
-| **Audio Synthesis** | **Tone.js** | Low-latency Web Audio playback (warm musical polyphonic synth in MVP; optional sparse `Tone.Sampler` piano later). |
-| **MIDI & QWERTY** | **Web MIDI API** + Physical `event.code` Mapper | Hot-plug USB MIDI + Sustain (CC64) + FL Studio QWERTY piano + Latch Mode for laptop key rollover. |
-| **Local Storage** | **IndexedDB via `Dexie.js`** | Stores user progress (`CardProgress`), `ReviewLog`, and `UserSettings` separately from code-defined cards. |
-| **SRS Algorithm** | **`ts-fsrs`** | Zero-dependency FSRS scheduler; avoids SM-2 ease hell and handles overdue reviews & learning steps natively. |
+| **Runtime / UI** | **React 19 + TypeScript + Vite 6** | Fast HMR, strict typing across music & SRS models, clean component architecture. |
+| **Desktop / Offline** | **PWA (`vite-plugin-pwa`) + Zero-Install `serve.mjs`** | Standalone desktop install + Workbox offline precaching (split vendor chunks + `CacheFirst` piano samples) + `Start Musica.bat` zero-`node_modules` launcher. |
+| **Styling** | **Tailwind CSS v4 + Lucide Icons** | Dark-mode-first, crisp single-row navigation, responsive piano & notation cards. |
+| **Sheet Music** | **VexFlow 5** | Crisp responsive SVG notation (treble, bass, alto, grand, blank staves, key/time signatures, chords, ties, dots, rests, automatic beaming). |
+| **Music Theory** | **`tonal` (Tonal.js)** | Chord detection, intervals, scales, Roman numerals, and dynamic chord/note answer normalization. |
+| **Audio Synthesis** | **Tone.js (`Tone.Sampler` + FM fallback)** | Eagerly preloaded Salamander Grand Piano `.mp3` samples with seamless offline synth fallback, cancellable melody playback, and natural note decay. |
+| **MIDI & QWERTY** | **Web MIDI API** + Physical `event.code` Mapper | Hot-plug USB MIDI (`NoteOn` vel=0 fix, CC64 sustain, manual rescan) + FL-Studio QWERTY (`Z–M`, `Q–P`) + Chord Latch Mode (`Tab`) for laptop key rollover. |
+| **Local Storage** | **IndexedDB via `Dexie.js`** | Persists `cardProgress`, `reviewLogs`, and `settings` separately from code-driven cards, with JSON Backup/Restore. |
+| **SRS Algorithm** | **`ts-fsrs`** | Zero-dependency FSRS scheduler with randomized new-card queues, intra-day re-queueing, and sibling burying. |
 
 ---
 
 ## 3. Core Gameplay & Input Modalities
 
-Unified **Exercise Card** engine supporting 5 input/presentation workflows:
-
-1. **Play It (`midi_or_qwerty`):**
-   * *Prompt:* Sheet music or chord label asks for a note, interval, chord, or progression.
-   * *Action:* Press matching keys on MIDI controller, QWERTY keyboard, or on-screen virtual piano.
-   * *Grading Rules:*
-     * `matchMode: 'exact_midi'` for sight-reading single staff notes (`C4` ≠ `C5`).
-     * `matchMode: 'pitch_class_set'` or `'any_octave'` for chords/triads (supports compact 25-key MIDI controllers).
-     * Brief settlement debounce (~120ms) so imperfect simultaneous chord presses don't falsely fail.
-     * **QWERTY Latch Mode:** Toggleable mode allowing users on laptops with 2-key rollover/ghosting to build chords one key at a time and submit with `Enter` (or clear with `Escape`/`Backspace`).
-2. **Name It (`text` / `multiple_choice`):**
-   * *Prompt:* Sheet music shows a note, interval, chord, or rhythm symbol.
-   * *Action:* Type answer or click quick-choice buttons. Normalized dynamically with `tonal` (e.g., `Cmaj`, `C`, `C major` match; configurable `strictEnharmonic` when spelling matters).
-3. **Ear Training (`audio_only` presentation flag):**
-   * *Prompt:* Plays an interval, chord quality, or progression automatically (`hideNotation: true` until answered).
-   * *Action:* Answer via `multiple_choice`, `text`, or `midi_or_qwerty`.
-4. **Read Rhythm (`multiple_choice` / `text` in MVP; `rhythm_tap` in Milestone 5):**
-   * *Prompt:* Displays a measure or rhythm figure (Whole, Half, Quarter, Eighth, Sixteenth, Dotted, Ties, Rests) with time signature and optional metronome playback.
-   * *Action (MVP):* Identify name or beat value.
-   * *Action (Milestone 5):* Interactive `Spacebar` hold/tap graded against `Tone.now()` with a 4-beat count-in, `e.repeat` suppression, and forgiving human tolerance windows (±15% / ±100ms).
-5. **Analyze Progression (`text` / `midi_or_qwerty` sequence):**
-   * *Prompt:* Key signature + chord sequence (e.g., *Key of C Major*: `Dm → G → C`) with audio playback.
-   * *Action:* Type Roman numerals (`ii - V - I`, normalized for dashes/spacing) or play the chord sequence step-by-step (`midiSequence: number[][]`).
-
-### Hands-Free Rating Flow
-To avoid breaking flow by grabbing the mouse after every MIDI chord:
-* Auto-suggest a rating based on accuracy, `usedHint`, and `responseTimeMs` (e.g., clean fast first try → `Good`, slow/hinted → `Hard`, missed → `Again`).
-* Keyboard shortcuts: `1`–`4` to rate, `Space` to replay audio / reveal answer.
-* Optional setting: **Auto-advance as `Good` on clean first-try match**.
-
-### FL Studio-Style QWERTY Mapping (Physical `event.code`)
-Mapped via physical keycodes (`KeyZ`, `Digit2`, etc.) so non-US layouts behave identically to a piano, and automatically muted whenever a text input has focus.
-* **Lower Octave (Default C3–B3):** `Z` (C3), `S` (C#3), `X` (D3), `D` (D#3), `C` (E3), `V` (F3), `G` (F#3), `B` (G3), `H` (G#3), `N` (A3), `J` (A#3), `M` (B3)
-* **Upper Octave (Default C4–E5):** `Q` (C4), `2` (C#4), `W` (D4), `3` (D#4), `E` (E4), `R` (F4), `5` (F#4), `T` (G4), `6` (G#4), `Y` (A4), `7` (A#4), `U` (B4), `I` (C5), `9` (C#5), `O` (D5), `0` (D#5), `P` (E5)
-* **Octave Shift:** `[` / `]` or `ArrowLeft` / `ArrowRight` (clamped to safe playable range, e.g., C1–C6).
-* **Latch Mode Controls (Optional):** `Tab` toggles Latch Mode; `Backspace` / `Escape` clears latched notes; `Enter` submits/re-triggers latched chord.
+1. **Play on Keys (`midi_or_qwerty`):**
+   * Supports single notes (`exact_midi` with helpful wrong-octave hints), stacked chords (`pitch_class_set` so any comfortable octave works), and **step-by-step sequences** (`midiSequence`) for Major scales and chord progressions.
+   * Instant grading on single notes & exact matches; brief 180ms error debounce on multi-note chords; **Chord Latch Mode (`Tab`)** for laptops with key rollover.
+2. **Type Answer (`text`):**
+   * Normalized dynamically via `tonal` (`Note.get()`, `Chord.get()`, case-sensitive Roman numeral tokenizer with helpful capitalization & enharmonic hints).
+3. **Quick Select (`multiple_choice`) & Ear Training (`hideNotation`):**
+   * `1`–`4` keyboard shortcuts; ear-training cards hide notation until answered, then reveal the VexFlow staff.
+4. **Hands-Free FSRS Rating Flow:**
+   * Auto-suggests `Again / Hard / Good / Easy` from accuracy, hints, retries, and `responseTimeMs`; `1`–`4` rates immediately, `Enter` accepts suggested, `Space` replays audio, plus optional *Auto-Advance as Good on Clean First Try*.
 
 ---
 
-## 4. Pedagogical Curriculum (Learning Topics)
+## 4. Phase 1 Curriculum (Implemented — 131 Cards Across 9 Topics)
 
-* **Module A — Core Notation (Fundamentals)**
-  * `treble-naturals` (`C4`–`G5`) → `bass-naturals` (`F2`–`C4`) → `accidentals` (sharps/flats) → `ledger-lines`.
-* **Module B — Rhythm & Symbols**
-  * `basic-durations` (Whole, Half, Quarter, Eighth + Rests).
-  * `dotted-and-ties` (Beat counts in 4/4 & 3/4, dotted notes, tied durations).
-* **Module C — Intervals & Triads**
-  * `basic-intervals` (m2, M2, m3, M3, P4, P5, P8 — visual + ear training).
-  * `root-triads` (Major & Minor triads: Play, Name, and Hear).
-  * *Later:* Diminished/Augmented, 7th chords, and Inversions.
-* **Module D — Keys & Chord Progressions**
-  * `major-scales` & key signatures (C, G, F, D, Bb Major first).
-  * `diatonic-numerals` (`I, ii, iii, IV, V, vi, vii°`).
-  * `common-progressions` (`I–V–vi–IV`, `ii–V–I`, `I–IV–V`).
+* **Reading & Notation**
+  * `treble-naturals` (`Beginner`, 24 cards) — `C4–G5` Play & Name
+  * `bass-naturals` (`Beginner`, 24 cards) — `F2–C4` Play & Name
+  * `accidentals` (`Beginner`, 10 cards) — `F#4, Bb4, C#4, Eb4, G#4` Play & Name (strict staff spelling)
+  * `key-signatures` (`Intermediate`, 18 cards) — `C, G, D, A, F, Bb, Eb` Major key ID, accidentals recall, and playable 1-octave Major scales
+* **Rhythm & Timing**
+  * `basic-durations` (`Beginner`, 8 cards) — Whole, Half, Quarter, Eighth notes & rests
+  * `dotted-and-ties` (`Intermediate`, 4 cards) — Dotted half/quarter, tied half+quarter, beamed eighths
+* **Chords & Harmony**
+  * `root-triads` (`Intermediate`, 24 cards) — `C, F, G, D, Am, Dm, Em, Cm` Play, Name & Ear Quality
+  * `common-progressions` (`Intermediate`, 14 cards) — `I–IV–V–I`, `ii–V–I`, `I–V–vi–IV`, `I–vi–IV–V` in C, G & F Major (Roman numeral analysis + step-by-step play)
+* **Ear Training**
+  * `ear-intervals` (`Beginner`, 5 cards) — Ascending `m3, M3, P4, P5, P8`
 
 ---
 
@@ -93,153 +66,90 @@ Mapped via physical keycodes (`KeyZ`, `Digit2`, etc.) so non-US layouts behave i
 
 ```text
 music-theory-srs/
-├── ARCHITECTURE.md            # This v2 blueprint
+├── ARCHITECTURE.md            # This v3 blueprint
+├── README.md                  # Quick-start & GitHub docs
+├── Start Musica.bat           # 1-click Windows local PWA launcher
+├── serve.mjs                  # Zero-dependency Node static server for dist/
 ├── index.html
 ├── package.json
-├── vite.config.ts
+├── vite.config.ts             # Tailwind v4 + VitePWA + vendor chunk splitting
+├── public/
+│   ├── favicon.svg
+│   ├── pwa-192x192.png
+│   └── pwa-512x512.png
 └── src/
     ├── components/
-    │   ├── InputSandbox.tsx   # Milestone 1 interactive piano/MIDI/QWERTY testbench
-    │   ├── VirtualPiano.tsx   # Multi-octave piano w/ QWERTY hints, latch & sustain UI
-    │   ├── StaffDisplay.tsx   # VexFlow wrapper (explicit accidentals, StrictMode cleanup)
-    │   ├── StudyCard.tsx      # Card container, hint/explanation reveal, keyboard ratings
-    │   └── TopicSelector.tsx  # "Controlled Chaos" module/sub-topic filters
+    │   ├── HelpModal.tsx      # Top-right (?) How to Play, QWERTY & Shortcuts modal
+    │   ├── InputSandbox.tsx   # Piano Sandbox (live chord/interval analyzer & timbre/MIDI controls)
+    │   ├── StaffDisplay.tsx   # VexFlow 5 SVG renderer (treble/bass/alto/grand/blank)
+    │   ├── StudyCard.tsx      # Unified FSRS flashcard runner (Play, Text, Choice, Sequences)
+    │   └── VirtualPiano.tsx   # 29-key interactive piano w/ QWERTY hints, latch & sustain UI
     ├── engine/
-    │   ├── audio.ts           # Tone.js polyphonic piano synth, Tone.start() unlock, releaseAll()
-    │   ├── qwerty.ts          # Physical event.code FL-Studio mapper, focus guard, octave shift
-    │   ├── midi.ts            # Web MIDI API (NoteOn vel=0 fix, CC64 sustain, hot-plugging)
-    │   ├── srs.ts             # ts-fsrs wrapper, sibling burying, daily new-card cap
-    │   ├── curriculum.ts      # Immutable card catalog / deterministic generators
-    │   └── evaluator.ts       # tonal.js answer normalizer, chord debounce & sequence checker
+    │   ├── audio.ts           # Tone.Sampler Salamander Grand Piano + cancellable playback
+    │   ├── qwerty.ts          # Physical event.code FL-Studio mapper & focus guard
+    │   ├── midi.ts            # Web MIDI API (vel=0 fix, CC64 sustain, rescan, hot-plugging)
+    │   ├── srs.ts             # ts-fsrs scheduler, sibling burying, Advance Day, queue builder
+    │   ├── curriculum.ts      # 131 code-driven cards, skill pillars, difficulty tiers & presets
+    │   └── evaluator.ts       # tonal.js chord/note/Roman-numeral & MIDI sequence evaluator
     ├── hooks/
-    │   └── usePianoInput.ts   # Unified MIDI + QWERTY + pointer input & live chord detection
+    │   └── usePianoInput.ts   # Unified MIDI + QWERTY + pointer input & live tonal detection
     ├── db/
-    │   ├── types.ts           # TypeScript interfaces (Definitions vs. Progress vs. Settings)
-    │   └── database.ts        # Dexie.js schema + JSON backup/restore helpers
+    │   ├── types.ts           # CardDefinition vs. CardProgress, ReviewLog & UserSettings
+    │   └── database.ts        # Dexie.js IndexedDB schema & JSON Backup/Restore
     ├── pages/
-    │   ├── Dashboard.tsx      # Due counts, Learning Topics toggles, settings, Backup/Restore
-    │   ├── StudySession.tsx   # Active ts-fsrs review loop with intra-day re-queueing
-    │   └── TheoryGuide.tsx    # Interactive reference guide (clefs, rhythm, intervals, controls)
+    │   ├── Dashboard.tsx      # KPIs, Resume/Start Over, Advance +1 Day, collapsible Learning Topics
+    │   ├── StudySession.tsx   # Active ts-fsrs session loop (stays mounted across tab switches)
+    │   └── TheoryGuide.tsx    # 7-lesson interactive primer (Basics → Chords & Roman Numerals)
     ├── App.tsx
     ├── index.css
-    └── main.tsx
+    ├── main.tsx
+    └── vite-env.d.ts
 ```
 
 ---
 
-## 6. Data Architecture (`src/db/types.ts`)
-
-Curriculum definitions stay in code (so fixes and new aliases ship automatically); Dexie persists only user state, logs, and settings:
-
-```typescript
-export type ModuleType = 'notation' | 'rhythm' | 'chords' | 'progressions';
-export type InputMode = 'midi_or_qwerty' | 'text' | 'multiple_choice' | 'rhythm_tap';
-export type MidiMatchMode = 'exact_midi' | 'pitch_class_set' | 'any_octave';
-export type ClefType = 'treble' | 'bass' | 'grand';
-
-export interface RhythmEvent {
-  notes: string[];          // e.g., ["C4", "E4", "G4"] or [] for rest
-  duration: string;         // VexFlow duration: "w", "h", "q", "8", "16", "qr", etc.
-  dotted?: boolean;
-  tiedToNext?: boolean;
-}
-
-/** Immutable card definition (code-driven / generated; not duplicated in IndexedDB) */
-export interface CardDefinition {
-  id: string;               // e.g., "chords-triad-C-major-play"
-  conceptId: string;        // Shared across modalities for sibling burying (e.g., "triad-C-major")
-  module: ModuleType;
-  subTopic: string;         // e.g., "treble-naturals", "root-triads"
-  inputMode: InputMode;
-  promptData: {
-    clef?: ClefType;
-    keySignature?: string;  // e.g., "C", "G", "F"
-    timeSignature?: string; // e.g., "4/4", "3/4"
-    events?: RhythmEvent[]; // Supports single notes, chords, rests, and multi-beat measures
-    progression?: string[]; // e.g., ["Dm", "G", "C"]
-    hideNotation?: boolean; // True for Ear Training / Audio Recognition cards
-    autoPlayAudio?: boolean;
-    label: string;
-  };
-  expectedAnswer: {
-    midiNotes?: number[];        // Single note or chord: [60, 64, 67]
-    midiSequence?: number[][];   // Multi-chord progression sequence
-    matchMode?: MidiMatchMode;   // Default: 'exact_midi' for notes, 'pitch_class_set' for chords
-    canonicalText?: string;      // Canonical chord/interval/numeral for tonal.js normalization
-    textAliases?: string[];      // Extra human-friendly aliases (e.g., "Half Note", "2 beats")
-    strictEnharmonic?: boolean;  // True when staff spelling (C# vs Db) must match
-    choices?: string[];          // Options for multiple_choice cards
-  };
-  explanation: string;           // Pedagogical explanation shown on reveal / miss
-}
-
-/** Persisted in Dexie (`cardProgress` table, primary key: `cardId`) */
-export interface CardProgress {
-  cardId: string;
-  conceptId: string;
-  state: 0 | 1 | 2 | 3;     // ts-fsrs State: New | Learning | Review | Relearning
-  dueDate: number;          // Unix timestamp (ms)
-  stability: number;
-  difficulty: number;
-  elapsedDays: number;
-  scheduledDays: number;
-  reps: number;
-  lapses: number;
-  lastReview?: number;
-}
-
-/** Persisted in Dexie (`reviewLogs` table) */
-export interface ReviewLog {
-  id?: number;
-  cardId: string;
-  conceptId: string;
-  inputMode: InputMode;
-  rating: 1 | 2 | 3 | 4;    // 1=Again, 2=Hard, 3=Good, 4=Easy
-  responseTimeMs: number;
-  attemptsCount: number;
-  usedHint: boolean;
-  timestamp: number;
-}
-
-/** Persisted in Dexie (`settings` table) */
-export interface UserSettings {
-  id: 'default';
-  enabledSubTopics: string[];
-  newCardsPerDay: number;
-  octaveShift: number;
-  qwertyLatchMode: boolean;
-  autoAdvanceOnCleanPass: boolean;
-  volumeDb: number;
-  preferredMidiInputId: string | null;
-}
-```
+## 6. Phase 1 Roadmap (Completed)
+* **Milestone 1:** Input + Audio Sandbox (Tone.js, Web MIDI, FL-Studio QWERTY, Latch Mode, Virtual Piano).
+* **Milestone 2:** VexFlow 5 Sheet Music Renderer + Beginner Note, Rhythm & Ear Cards + Salamander Grand Piano.
+* **Milestone 3:** `ts-fsrs` Spaced Repetition + Dexie.js Persistence + Dashboard + Backup/Restore + Theory Guide.
+* **Milestone 4:** Major & Minor Triads, Roman Numeral Progressions (step-by-step play), Key Signatures & Scales, Collapsible Skill Pillars, Offline PWA & GitHub Repo.
 
 ---
 
-## 7. Critical Implementation Guardrails
+## 7. Phase 2 Roadmap (Next Evolution)
 
-1. **Web Audio Autoplay Policy:** Call `Tone.start()` on the first user gesture (e.g., clicking "Start Session" or pressing any piano key) and surface a subtle unlock state if audio is suspended. Always call `releaseAll()` on unmount/card change.
-2. **MIDI Spec Edge Cases:** Treat `NoteOn` (`0x90`) with `velocity === 0` identically to `NoteOff` (`0x80`). Support Sustain Pedal (`CC 64 >= 64`) and hot-plugging via `midiAccess.onstatechange`.
-3. **VexFlow + React StrictMode:** Always clear the SVG container before drawing and in `useEffect` cleanup. Explicitly attach VexFlow `Accidental` modifiers (or `Accidental.applyAccidentals`) since VexFlow 4 does not infer accidentals solely from note key strings.
-4. **QWERTY Focus & Repeat Safety:** Guard listeners with `if (e.repeat) return` and ignore keystrokes when focus is inside `<input>`, `<textarea>`, `<select>`, or `contentEditable`.
+Planned around bridging isolated flashcard recall into **real sight-reading, musical phrasing, and relative-pitch ear training**:
 
----
+### Milestone 5 — Sight-Reading Sandbox & Melody Flashcards
+* **Sight-Reading Sandbox (New Tab or Sandbox Mode):**
+  * Multi-measure (4–8 bar) VexFlow sheet music generator with selectable difficulty tiers:
+    * *Level 1:* 5-finger Treble (`C4–G4`), quarter & half notes in C Major.
+    * *Level 2:* Full Treble or Bass clef, eighth notes, dotted halves, ties.
+    * *Level 3:* Key signatures (`G, F, D, Bb` Major) + simple melodic skips.
+    * *Level 4:* Easy Grand Staff (right-hand melody + simple left-hand bass/chords).
+  * Includes **New Piece** generator, **Play Reference Audio** with BPM slider, and an **optional "Wait-Mode" Pitch Cursor** (highlights the current note and advances whenever you play the right pitch—zero stressful rhythm timing penalty, toggleable off for pure free reading).
+* **Melody Flashcards (`Reading & Notation`):**
+  * Short 3–5 note musical motifs rendered on the staff, played step-by-step via our existing `midiSequence` engine to train melodic contour reading (steps vs. skips) rather than isolated single-note spelling.
 
-## 8. Phased Build Roadmap
+### Milestone 6 — Expanded Chord Playing, Visual Intervals & Inversions
+* **No-Crutch Chord Playing (`Chords & Harmony`):**
+  * **Symbol-Only Play Cards:** Prompt shows only **`Am`** or **`D Major`** (no staff notes!) so you build the triad from keyboard/theory memory.
+  * **Staff-Only Sight-Read Chord Cards:** Shows stacked notes without naming the chord in the prompt.
+* **Expanded Harmony Curriculum:**
+  * Remaining Major/Minor triads (`E, A, B, Bb, Eb, F#m, Bm, Gm, Fm`), **Chord Inversions** (1st & 2nd inversion for smooth voice leading), and **7th Chords** (`Cmaj7`, `G7`, `Dm7`, `Am7`).
+* **Visual Interval Reading (`Reading & Notation`):**
+  * Recognizing written 2nds, 3rds, 4ths, 5ths, and Octaves on the staff by shape/distance.
 
-* **Milestone 1: Input + Sound Sandbox (Current)**
-  * Vite + React + TypeScript + Tailwind v4 + `Tone.js` + `tonal`.
-  * Physical `event.code` FL-Studio QWERTY (full `C3–E5` + octave shift + Latch Mode) & Web MIDI API (velocity-0 fix, CC64 sustain, hot-plugging).
-  * Interactive multi-octave Virtual Piano with live note readout & `tonal` chord detection.
-* **Milestone 2: Sheet Music + Beginner Cards**
-  * `VexFlow` `StaffDisplay.tsx` (treble/bass/grand staff, explicit accidentals, StrictMode-safe).
-  * Code-driven curriculum for Treble/Bass naturals + Whole/Half/Quarter/Eighth notes & rests + basic ear-training cards.
-* **Milestone 3: `ts-fsrs` Engine & Dexie Persistence**
-  * Wire up `Dexie.js` (`cardProgress`, `reviewLogs`, `settings`) and `ts-fsrs` with sibling burying & `newCardsPerDay`.
-  * Build the "Controlled Chaos" Topic Dashboard + Study Session with hands-free shortcuts & JSON Backup/Restore.
-* **Milestone 4: Chords, Progressions & Offline PWA**
-  * Root-position triads, intervals, and Roman numeral progressions (`ii–V–I`, `I–V–vi–IV`) with `tonal` answer normalization and sequence playing.
-  * Add `vite-plugin-pwa` for standalone desktop install & offline asset caching.
-* **Milestone 5: Interactive Rhythm Tap & Analytics (Stretch)**
-  * `Tone.now()`-scheduled count-in metronome + `Spacebar` duration grading (`rhythm_tap`).
-  * Weak-spot stats powered by `ReviewLog` (`responseTimeMs`, `lapses` by sub-topic/modality).
+### Milestone 7 — Relative-Pitch Ear Training (Approachable, No Perfect Pitch Needed)
+* **Melodic Call-and-Response ("Echo Play Back"):**
+  * Gives the starting anchor note (e.g. `Start on C4`), plays a 3–4 note phrase, and lets you play it back on your MIDI/QWERTY keyboard (builds ear-to-hand fluency without needing to type note names).
+* **Chord Quality & Progression Ear Training:**
+  * Expand chord quality by ear (`Major`, `Minor`, `Diminished`, `Dominant 7th`, `Major 7th`).
+  * Anchored progression recognition: plays the tonic chord (`I`) first to establish the key, then plays a 3-chord cadence (`ii–V–I` vs. `I–IV–V` vs. `I–V–vi`) to identify by ear.
+
+### Milestone 8 — Interactive Rhythm Tapping & Weak-Spot Analytics
+* **Interactive Rhythm Tapping (`rhythm_tap`):**
+  * `Tone.now()`-scheduled 4-beat count-in metronome (`1–2–3–4`) + `Spacebar` / MIDI key duration grading with forgiving human tolerance (±15% / ±100ms).
+* **Weak-Spot Analytics Dashboard:**
+  * Visualizes Dexie `reviewLogs` (`responseTimeMs`, lapses, accuracy by topic & modality) to pinpoint slowest notes/chords and suggest what to practice in the Sight-Reading Sandbox.
+* *(Optional)* **GitHub Pages Hosting & Single-File Auto-Backup Sync** for seamless multi-device use.
