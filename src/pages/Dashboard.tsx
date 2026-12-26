@@ -191,7 +191,7 @@ export function Dashboard({
               / {summary.totalEnabledCount}
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-zinc-500">Interval ≥ 3 days</p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">Interval ≥ 7 days</p>
         </div>
       </section>
 
@@ -515,6 +515,7 @@ export function Dashboard({
               type="button"
               onClick={() => void handleResetProgress()}
               onBlur={() => setConfirmReset(false)}
+              title="Clears all local FSRS progress and logs. Export a JSON backup first if you want a copy."
               className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                 confirmReset
                   ? 'border-rose-500 bg-rose-500/20 text-rose-200'

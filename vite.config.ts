@@ -4,6 +4,19 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    chunkSizeWarningLimit: 1600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vexflow: ['vexflow'],
+          audio: ['tone'],
+          theory: ['tonal'],
+          storage: ['dexie', 'ts-fsrs'],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

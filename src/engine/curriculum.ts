@@ -702,7 +702,7 @@ function createTriadCards(): CardDefinition[] {
       promptData: {
         clef: 'treble',
         events: [{ notes: [...triad.notes], duration: 'w' }],
-        label: 'Name this triad (e.g., C, F, Am, Dm)',
+        label: 'Name this triad (e.g., C or Am)',
       },
       expectedAnswer: {
         midiNotes: midis,

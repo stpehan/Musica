@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookMarked,
   Download,
@@ -51,6 +51,7 @@ export function App() {
 
   // Single shared MIDI + QWERTY + Tone.js audio controller across all views
   const piano = usePianoInput();
+  const hydratedPrefsRef = useRef(false);
 
   const refreshFromDb = useCallback(async () => {
     const loadedSettings = await getOrInitSettings();
@@ -62,12 +63,49 @@ export function App() {
     setSettings(loadedSettings);
     setProgressMap(loadedProgress);
     setTodayLogs(loadedLogs);
+
+    if (!hydratedPrefsRef.current) {
+      hydratedPrefsRef.current = true;
+      piano.setVolumeDb(loadedSettings.volumeDb);
+      piano.setLatchMode(loadedSettings.qwertyLatchMode);
+      piano.setSelectedMidiDeviceId(loadedSettings.preferredMidiInputId);
+    }
+
     setDbLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     void refreshFromDb();
   }, [refreshFromDb]);
+
+  // Persist user audio volume, latch mode, and MIDI device selection to Dexie
+  useEffect(() => {
+    if (!dbLoaded || !hydratedPrefsRef.current) return;
+    if (
+      settings.volumeDb === piano.volumeDb &&
+      settings.qwertyLatchMode === piano.latchMode &&
+      settings.preferredMidiInputId === piano.selectedMidiDeviceId
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void saveUserSettings({
+        volumeDb: piano.volumeDb,
+        qwertyLatchMode: piano.latchMode,
+        preferredMidiInputId: piano.selectedMidiDeviceId,
+      }).then(setSettings);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    dbLoaded,
+    piano.latchMode,
+    piano.selectedMidiDeviceId,
+    piano.volumeDb,
+    settings.preferredMidiInputId,
+    settings.qwertyLatchMode,
+    settings.volumeDb,
+  ]);
 
   // Capture Chrome/Edge PWA desktop install prompt
   useEffect(() => {
@@ -128,6 +166,9 @@ export function App() {
     const nextOffset = (settings.simulatedDayOffset ?? 0) + 1;
     const next = await saveUserSettings({ simulatedDayOffset: nextOffset });
     const logs = await getTodayReviewLogs(getEffectiveNowMs(next));
+    // Clear any stale paused session from the previous day so the fresh day's queue is ready
+    setViewingSession(false);
+    setSessionQueue(null);
     setSettings(next);
     setTodayLogs(logs);
   }, [settings.simulatedDayOffset]);
@@ -187,22 +228,17 @@ export function App() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
         {/* Shared Application Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800/80 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 ring-1 ring-indigo-500/30">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 ring-1 ring-indigo-500/30">
               <Music className="h-5 w-5 text-indigo-400" />
             </div>
             <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-lg font-semibold tracking-tight text-zinc-50">
-                  Musica
-                </h1>
-                <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
-                  FSRS · Local-First
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400">
-                Spaced repetition sight-reading, rhythm, ear training &amp; piano trainer
+              <h1 className="text-base font-bold tracking-tight text-zinc-50 leading-tight">
+                Musica
+              </h1>
+              <p className="hidden text-[11px] text-zinc-400 lg:block">
+                Music Theory SRS &amp; Piano Trainer
               </p>
             </div>
           </div>
@@ -250,8 +286,8 @@ export function App() {
             </button>
           </nav>
 
-          {/* Status & Audio Quick Controls */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Status & Audio Quick Controls (anchored right) */}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {/* Audio Status */}
             <button
               type="button"

@@ -62,7 +62,7 @@ const MODULE_BADGE: Record<CardDefinition['module'], { label: string; classes: s
     classes: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
   },
   chords: {
-    label: 'Ear & Intervals',
+    label: 'Chords',
     classes: 'border-violet-500/30 bg-violet-500/10 text-violet-300',
   },
   progressions: {
@@ -181,7 +181,7 @@ export function StudyCard({
       window.setTimeout(() => textInputRef.current?.focus(), 30);
     }
 
-    if (card.promptData.autoPlayAudio && pianoAudio.isUnlocked()) {
+    if (isActive && card.promptData.autoPlayAudio && pianoAudio.isUnlocked()) {
       const timer = window.setTimeout(() => {
         void playCardAudio(card);
       }, 220);
@@ -240,9 +240,10 @@ export function StudyCard({
     [onRate, piano, resolvedMeta]
   );
 
-  // Optional auto-advance as Good on clean first-try pass
+  // Optional auto-advance as Good on clean first-try pass (paused if hidden or modal open)
   useEffect(() => {
     if (
+      !isActive ||
       !autoAdvanceOnCleanPass ||
       autoAdvanceCancelled ||
       status !== 'correct' ||
@@ -258,7 +259,7 @@ export function StudyCard({
     }, 950);
 
     return () => window.clearTimeout(timer);
-  }, [autoAdvanceCancelled, autoAdvanceOnCleanPass, resolvedMeta, status, submitRating]);
+  }, [autoAdvanceCancelled, autoAdvanceOnCleanPass, isActive, resolvedMeta, status, submitRating]);
 
   const handleReveal = useCallback(() => {
     if (status !== 'answering') return;
@@ -455,6 +456,8 @@ export function StudyCard({
         : 'idle';
 
   const moduleBadge = MODULE_BADGE[card.module];
+  const moduleBadgeLabel =
+    card.subTopic === 'ear-intervals' ? 'Ear Training' : moduleBadge.label;
   const stateBadge = STATE_BADGE[progress?.state ?? 0] ?? STATE_BADGE[0];
   const isAudioOnlyHidden = Boolean(card.promptData.hideNotation && status === 'answering');
   const rangeStartName = Midi.midiToNoteName(piano.baseMidi, { sharps: true });
@@ -480,7 +483,7 @@ export function StudyCard({
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${moduleBadge.classes}`}
           >
-            {moduleBadge.label}
+            {moduleBadgeLabel}
           </span>
           <span className="rounded-full border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
             {MODE_LABEL[card.inputMode]}
@@ -651,8 +654,8 @@ export function StudyCard({
               card.module === 'progressions'
                 ? 'Type Roman numerals (e.g. ii - V - I)…'
                 : card.module === 'chords'
-                  ? 'Type chord symbol (e.g. C, F, Am, Dm)…'
-                  : 'Type note name (e.g. G or F#4)…'
+                  ? 'Type chord symbol (e.g. C or Am)…'
+                  : 'Type note name (e.g. C or C4)…'
             }
             autoComplete="off"
             spellCheck={false}

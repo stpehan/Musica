@@ -48,7 +48,7 @@ export interface CardProgress {
   dueDate: number; // Unix timestamp (ms)
   stability: number;
   difficulty: number;
-  elapsedDays: number;
+  elapsedDays?: number;
   scheduledDays: number;
   learningSteps: number;
   reps: number;

@@ -16,6 +16,8 @@ import type {
   UserSettings,
 } from '../db/types';
 
+export const MASTERED_MIN_DAYS = 7;
+
 const scheduler = fsrs(
   generatorParameters({
     enable_fuzz: true,
@@ -238,7 +240,7 @@ export function buildStudyQueue(
       }
       if (prog.state === State.Learning || prog.state === State.Relearning) {
         stats.learning++;
-      } else if (prog.state === State.Review && prog.scheduledDays >= 3) {
+      } else if (prog.state === State.Review && prog.scheduledDays >= MASTERED_MIN_DAYS) {
         stats.mastered++;
       }
     }
@@ -273,7 +275,7 @@ export function buildStudyQueue(
     if (!prog || prog.state === State.New) {
       newCandidates.push(card);
     } else {
-      if (prog.state === State.Review && prog.scheduledDays >= 3) {
+      if (prog.state === State.Review && prog.scheduledDays >= MASTERED_MIN_DAYS) {
         masteredCount++;
       }
       if (prog.dueDate <= nowMs) {
