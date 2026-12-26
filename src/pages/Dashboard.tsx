@@ -64,6 +64,7 @@ const LEVEL_BADGE: Record<DifficultyTier, { label: string; classes: string }> = 
 };
 
 const CATEGORY_ICON: Record<TopicCategory, { icon: typeof Music; accent: string }> = {
+  terminology: { icon: BookOpen, accent: 'text-fuchsia-400' },
   notation: { icon: Music, accent: 'text-sky-400' },
   rhythm: { icon: Clock, accent: 'text-amber-400' },
   harmony: { icon: Layers, accent: 'text-emerald-400' },

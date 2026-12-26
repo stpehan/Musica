@@ -1,4 +1,4 @@
-export type ModuleType = 'notation' | 'rhythm' | 'chords' | 'progressions';
+export type ModuleType = 'notation' | 'rhythm' | 'chords' | 'progressions' | 'terminology';
 export type InputMode = 'midi_or_qwerty' | 'text' | 'multiple_choice' | 'rhythm_tap';
 export type MidiMatchMode = 'exact_midi' | 'pitch_class_set' | 'any_octave' | 'inversion';
 export type ClefType = 'treble' | 'bass' | 'grand';
@@ -10,6 +10,10 @@ export interface RhythmEvent {
   dotted?: boolean;
   tiedToNext?: boolean;
   staccato?: boolean;
+  /** Render note in muted slate as a given starting/reference pitch rather than the target */
+  muted?: boolean;
+  /** Render an unmistakable dashed "?" target placeholder badge on the staff (e.g. "? +m6") */
+  ghostLabel?: string;
 }
 
 /** Immutable curriculum card definition (code-driven; never stale in IndexedDB) */
@@ -24,9 +28,19 @@ export interface CardDefinition {
     keySignature?: string;
     timeSignature?: string;
     events?: RhythmEvent[];
+    /** Optional events shown once the card is answered/revealed (e.g. replacing a ghost "?" interval slot with the real note) */
+    revealedEvents?: RhythmEvent[];
+    /** Optional reference MIDI notes highlighted subtly in sky blue on the piano (e.g. starting root of an interval drill) */
+    referenceMidiNotes?: number[];
     progression?: string[];
     /** No-crutch chord symbol stage shown while answering (reveals staff once answered) */
     chordPrompt?: {
+      symbol: string;
+      subtitle?: string;
+      badge?: string;
+    };
+    /** Visual symbol or Italian term card stage for terminology flashcards */
+    termPrompt?: {
       symbol: string;
       subtitle?: string;
       badge?: string;
@@ -77,6 +91,15 @@ export interface ReviewLog {
   timestamp: number;
 }
 
+/** Persisted in Dexie (`drillStats` table, PK: `topicId`) */
+export interface DrillTopicStatRecord {
+  topicId: string;
+  totalAnswered: number;
+  correctFirstTry: number;
+  bestStreak: number;
+  lastPracticedAt: number;
+}
+
 /** Persisted in Dexie (`settings` table) */
 export interface UserSettings {
   id: 'default';
@@ -89,6 +112,11 @@ export interface UserSettings {
   autoAdvanceOnCleanPass: boolean;
   volumeDb: number;
   preferredMidiInputId: string | null;
+  /** Procedural Drills preferences */
+  drillEnabledTopics: string[];
+  drillInputFilter: 'all' | 'piano' | 'quiz';
+  drillAdvanceMode: 'auto' | 'manual';
+  drillAdaptiveWeighting: boolean;
 }
 
 export interface BackupPayloadV1 {
@@ -97,4 +125,5 @@ export interface BackupPayloadV1 {
   cardProgress: CardProgress[];
   reviewLogs: ReviewLog[];
   settings: UserSettings;
+  drillStats?: DrillTopicStatRecord[];
 }

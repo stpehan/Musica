@@ -73,14 +73,25 @@ function buildStaveNotes(
 
   for (let evIdx = 0; evIdx < events.length; evIdx++) {
     const ev = events[evIdx];
-    const isRest = ev.notes.length === 0 || ev.duration.endsWith('r');
+    const isGhost = Boolean(ev.ghostLabel);
+    const isRest = !isGhost && (ev.notes.length === 0 || ev.duration.endsWith('r'));
     const baseDur = ev.duration.replace(/r$/, '');
     const durWithDot = ev.dotted ? `${baseDur}d` : baseDur;
     const vfDuration = isRest ? `${durWithDot}r` : durWithDot;
 
     let note: StaveNote;
 
-    if (isRest) {
+    if (isGhost) {
+      // Invisible spacer note so VexFlow's Formatter reserves proper horizontal room for the "?" target badge
+      const midKey = clef === 'bass' ? 'd/3' : clef === 'alto' ? 'c/4' : 'b/4';
+      note = new StaveNote({
+        clef,
+        keys: [midKey],
+        duration: baseDur || 'h',
+      });
+      note.setStyle({ fillStyle: 'transparent', strokeStyle: 'transparent' });
+      note.setStemStyle({ fillStyle: 'transparent', strokeStyle: 'transparent' });
+    } else if (isRest) {
       const restKey = clef === 'bass' ? 'd/3' : clef === 'alto' ? 'c/4' : 'b/4';
       note = new StaveNote({
         clef,
@@ -103,6 +114,11 @@ function buildStaveNotes(
             note.addModifier(new Accidental(p.accidental), idx);
           }
         });
+      }
+
+      if (ev.muted) {
+        note.setStyle({ fillStyle: '#71717a', strokeStyle: '#71717a' });
+        note.setStemStyle({ fillStyle: '#71717a', strokeStyle: '#71717a' });
       }
 
       // Apply optional step-by-step highlight colors (emerald completed, indigo active)
@@ -245,6 +261,68 @@ export function StaffDisplay({
         }
         for (const tie of ties) {
           tie.setContext(context).draw();
+        }
+
+        // Draw crisp dashed "?" target slot badges for any ghost placeholder events
+        const svgEl = container.querySelector('svg');
+        if (svgEl) {
+          const ns = 'http://www.w3.org/2000/svg';
+          events.forEach((ev, idx) => {
+            if (!ev.ghostLabel) return;
+            const ghostNote = staveNotes[idx];
+            if (!ghostNote) return;
+
+            const gx = ghostNote.getAbsoluteX();
+            const midY = stave.getYForLine(2);
+            const labelText = ev.ghostLabel;
+            const pillW = Math.max(58, labelText.length * 8 + 18);
+            const pillH = 28;
+
+            const group = document.createElementNS(ns, 'g');
+
+            // Subtle arrow from previous reference note toward the missing target slot
+            if (idx > 0 && staveNotes[idx - 1]) {
+              const prevX = staveNotes[idx - 1].getAbsoluteX() + 18;
+              const arrowEndX = gx - pillW / 2 + 4;
+              if (arrowEndX - prevX > 14) {
+                const arrow = document.createElementNS(ns, 'text');
+                arrow.setAttribute('x', String((prevX + arrowEndX) / 2));
+                arrow.setAttribute('y', String(midY + 4));
+                arrow.setAttribute('text-anchor', 'middle');
+                arrow.setAttribute('fill', '#6366f1');
+                arrow.setAttribute('font-size', '14');
+                arrow.setAttribute('font-weight', '700');
+                arrow.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+                arrow.textContent = '→';
+                group.appendChild(arrow);
+              }
+            }
+
+            const rect = document.createElementNS(ns, 'rect');
+            rect.setAttribute('x', String(gx - pillW / 2 + 8));
+            rect.setAttribute('y', String(midY - pillH / 2));
+            rect.setAttribute('width', String(pillW));
+            rect.setAttribute('height', String(pillH));
+            rect.setAttribute('rx', '8');
+            rect.setAttribute('fill', '#eef2ff');
+            rect.setAttribute('stroke', '#6366f1');
+            rect.setAttribute('stroke-width', '1.8');
+            rect.setAttribute('stroke-dasharray', '4 3');
+            group.appendChild(rect);
+
+            const text = document.createElementNS(ns, 'text');
+            text.setAttribute('x', String(gx + 8));
+            text.setAttribute('y', String(midY + 4.5));
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('fill', '#4338ca');
+            text.setAttribute('font-size', '12.5');
+            text.setAttribute('font-weight', '700');
+            text.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+            text.textContent = labelText;
+            group.appendChild(text);
+
+            svgEl.appendChild(group);
+          });
         }
       }
     } else {

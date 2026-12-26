@@ -1,8 +1,9 @@
 import { Midi } from 'tonal';
 import type { CardDefinition, ModuleType, RhythmEvent } from '../db/types';
 import { pianoAudio } from './audio';
+import { TERMINOLOGY_CARDS } from './terminologyCards';
 
-export type TopicCategory = 'notation' | 'rhythm' | 'harmony' | 'ear';
+export type TopicCategory = 'terminology' | 'notation' | 'rhythm' | 'harmony' | 'ear';
 export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced';
 
 export interface TopicCategoryInfo {
@@ -30,6 +31,11 @@ export interface SubTopicInfo {
 
 export const TOPIC_CATEGORY_CATALOG: readonly TopicCategoryInfo[] = [
   {
+    id: 'terminology',
+    label: 'Terminology & Symbols',
+    description: 'Essential sheet-music symbols, dynamics, tempo, articulation, roadmaps & theory vocabulary',
+  },
+  {
     id: 'notation',
     label: 'Reading & Notation',
     description: 'Treble & bass staves, accidentals, key signatures, intervals & melodies',
@@ -52,6 +58,60 @@ export const TOPIC_CATEGORY_CATALOG: readonly TopicCategoryInfo[] = [
 ] as const;
 
 export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
+  {
+    id: 'term-notation',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'beginner',
+    label: 'Notation & Rhythm Essentials',
+    description: 'Clefs, ledger lines, accidentals, dots, ties vs. slurs, fermata & meters',
+    defaultEnabled: true,
+  },
+  {
+    id: 'term-dynamics',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'beginner',
+    label: 'Dynamics (Volume & Contrast)',
+    description: 'pp through ff, crescendo, diminuendo, sfz & fp markings',
+    defaultEnabled: true,
+  },
+  {
+    id: 'term-tempo',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'beginner',
+    label: 'Tempo (Speed & Flow)',
+    description: 'Largo through Presto, accel., rit., a tempo, rubato & BPM',
+    defaultEnabled: false,
+  },
+  {
+    id: 'term-articulation',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'intermediate',
+    label: 'Articulation & Expression',
+    description: 'Legato, staccato, tenuto, accents, arpeggio, trill, dolce & cantabile',
+    defaultEnabled: false,
+  },
+  {
+    id: 'term-form',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'intermediate',
+    label: 'Sheet Music Roadmaps & Form',
+    description: 'D.C., D.S., Fine, Coda, D.C. al Fine, D.S. al Coda, volta brackets & tacet',
+    defaultEnabled: false,
+  },
+  {
+    id: 'term-harmony',
+    module: 'terminology',
+    category: 'terminology',
+    level: 'intermediate',
+    label: 'Harmony & Theory Vocabulary',
+    description: 'Tonic, dominant, leading tone, tritone, cadences, inversions & modulation',
+    defaultEnabled: false,
+  },
   {
     id: 'treble-naturals',
     module: 'notation',
@@ -181,6 +241,25 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
 ] as const;
 
 export const TOPIC_PRESETS: readonly TopicPreset[] = [
+  {
+    id: 'terminology-core',
+    label: 'Terminology · Core',
+    description: 'Essential notation symbols, dynamics & tempo terms',
+    subTopicIds: ['term-notation', 'term-dynamics', 'term-tempo'],
+  },
+  {
+    id: 'terminology-all',
+    label: 'All Terminology',
+    description: 'All 6 terminology & sheet-music symbol decks (77 cards)',
+    subTopicIds: [
+      'term-notation',
+      'term-dynamics',
+      'term-tempo',
+      'term-articulation',
+      'term-form',
+      'term-harmony',
+    ],
+  },
   {
     id: 'beginner-1',
     label: 'Beginner 1 · Starter',
@@ -2159,6 +2238,7 @@ export const CURRICULUM_CARDS: readonly CardDefinition[] = [
   ...createInversionCards(),
   ...createSeventhChordCards(),
   ...createProgressionCards(),
+  ...TERMINOLOGY_CARDS,
 ];
 
 function durationToBeats(ev: RhythmEvent): number {

@@ -1,6 +1,6 @@
 # Musica — Architecture & Implementation Blueprint (v3)
 
-> **Status:** **Phase 1 (Milestones 1–4) + Phase 2 Milestones 5 & 6 Complete** on [stpehan/Musica](https://github.com/stpehan/Musica). Includes 238 flashcards across 14 Learning Topics organized into 4 collapsible skill pillars, a 4-level Sight-Reading Sandbox, a 7-lesson interactive Theory Guide (with Major/Natural Minor piano visualizer, inversions & 7th chords), real Salamander Grand Piano audio, Web MIDI + FL-Studio QWERTY + Chord Latch input, `ts-fsrs` + Dexie.js local persistence, zero-install `serve.mjs` launcher, GitHub Pages deployment, and offline PWA caching.
+> **Status:** **Phase 1 (Milestones 1–4) + Phase 2 Milestones 5 & 6 Complete** on [stpehan/Musica](https://github.com/stpehan/Musica); **Procedural Drills & Terminology SRS** in progress on `feat/drills-mode`. Includes a procedural **Drills** engine (10 dynamically randomized topics with adaptive weak-spot weighting), **315 SRS flashcards across 20 Learning Topics** (including 77 Terminology & Symbols cards across 6 decks), a 4-level Sight-Reading Sandbox, a 4-chapter / 11-lesson interactive Theory Guide, real Salamander Grand Piano audio, Web MIDI + FL-Studio QWERTY + Chord Latch input, `ts-fsrs` + Dexie.js local persistence, zero-install `serve.mjs` launcher, GitHub Pages deployment, and offline PWA caching.
 
 ---
 
@@ -135,14 +135,23 @@ Planned around bridging isolated flashcard recall into **real sight-reading, mus
 * **Visual Interval Reading (`visual-intervals`, 12 cards):**
   * Recognizing written 2nds, 3rds, 4ths, 5ths, 6ths, and Octaves on Treble & Bass staves by visual shape/distance.
 
-### Milestone 7 — Relative-Pitch Ear Training (Approachable, No Perfect Pitch Needed)
+### Milestone 7 — Theory Guide Polish, Expression & Terminology Reference *(Planned Next)*
+* **New Chapter 5 inside the Theory Guide (keeps nav clean at 5 tabs rather than adding a separate Glossary tab):**
+  * **Lesson 12 — Dynamics, Tempo & Articulation:** Interactive visual + playable audio demos for `pp`–`ff`, `crescendo`/`diminuendo`, `sfz`/`fp`, tempo spectrum (`Largo` → `Presto`, `accel.`, `rit.`, `rubato`), and touch (`legato`, `staccato`, `tenuto`, `accent`, `marcato`, `arpeggio`, `trill`, `glissando`).
+  * **Lesson 13 — Sheet-Music Roadmaps, Form & Cadences:** Visual walkthrough of `D.C. al Fine`, `D.S. al Coda`, repeat signs, 1st/2nd endings (Volta brackets), `Tacet`, plus clickable audio comparisons for **Authentic (`V → I`)**, **Plagal (`IV → I`)**, **Half (`→ V`)**, and **Deceptive (`V → vi`)** cadences, Modulation vs. Transposition, and Consonance vs. Dissonance.
+* **Searchable Glossary View (inside Theory Guide sidebar):**
+  * Filterable A–Z / category reference covering every term tested in the 6 Terminology SRS flashcard decks (`Notation`, `Dynamics`, `Tempo`, `Articulation`, `Roadmaps`, `Harmony`), ensuring zero terminology flashcards appear without a clear theory home.
+* **Theory Guide Polish Pass:**
+  * Audit & refine spacing, typography, visual consistency, and interactive demos across all chapters; optionally add "Learn in Theory Guide" jump links when missing a flashcard or drill.
+
+### Milestone 8 — Relative-Pitch Ear Training (Approachable, No Perfect Pitch Needed)
 * **Melodic Call-and-Response ("Echo Play Back"):**
   * Gives the starting anchor note (e.g. `Start on C4`), plays a 3–4 note phrase, and lets you play it back on your MIDI/QWERTY keyboard (builds ear-to-hand fluency without needing to type note names).
 * **Chord Quality & Progression Ear Training:**
   * Expand chord quality by ear (`Major`, `Minor`, `Diminished`, `Dominant 7th`, `Major 7th`).
   * Anchored progression recognition: plays the tonic chord (`I`) first to establish the key, then plays a 3-chord cadence (`ii–V–I` vs. `I–IV–V` vs. `I–V–vi`) to identify by ear.
 
-### Milestone 8 — Interactive Rhythm Tapping & Weak-Spot Analytics
+### Milestone 9 — Interactive Rhythm Tapping & Weak-Spot Analytics
 * **Interactive Rhythm Tapping (`rhythm_tap`):**
   * `Tone.now()`-scheduled 4-beat count-in metronome (`1–2–3–4`) + `Spacebar` / MIDI key duration grading with forgiving human tolerance (±15% / ±100ms).
 * **Weak-Spot Analytics Dashboard:**

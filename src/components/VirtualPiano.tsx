@@ -14,8 +14,10 @@ export interface VirtualPianoProps {
   heldNotes: ReadonlySet<number>;
   latchedNotes: ReadonlySet<number>;
   sustainedNotes: ReadonlySet<number>;
-  /** Optional target answer notes to highlight (e.g. when revealing a note or chord flashcard) */
+  /** Optional target answer notes to highlight in emerald (e.g. when revealing a note or chord flashcard) */
   highlightedNotes?: ReadonlySet<number>;
+  /** Optional starting/reference notes highlighted subtly in sky blue (e.g. root of an interval prompt) */
+  referenceNotes?: ReadonlySet<number>;
   /** Shorter vertical height so study flashcards fit comfortably on one screen */
   compact?: boolean;
   showQwertyLabels: boolean;
@@ -41,6 +43,7 @@ export function VirtualPiano({
   latchedNotes,
   sustainedNotes,
   highlightedNotes,
+  referenceNotes,
   compact = false,
   showQwertyLabels,
   showAllNoteNames,
@@ -185,6 +188,7 @@ export function VirtualPiano({
               const isLatched = latchedNotes.has(key.midi);
               const isSustained = sustainedNotes.has(key.midi);
               const isHighlighted = Boolean(highlightedNotes?.has(key.midi));
+              const isReference = Boolean(referenceNotes?.has(key.midi));
               const isC = key.midi % 12 === 0;
 
               let keyClasses =
@@ -198,6 +202,9 @@ export function VirtualPiano({
               } else if (isLatched) {
                 keyClasses =
                   'bg-gradient-to-b from-emerald-400 to-emerald-500 border-emerald-400 text-zinc-950 translate-y-[1px]';
+              } else if (isReference) {
+                keyClasses =
+                  'bg-gradient-to-b from-sky-100 via-sky-200 to-sky-300 border-sky-400 text-sky-950 ring-1 ring-inset ring-sky-400/70';
               } else if (isSustained) {
                 keyClasses =
                   'bg-gradient-to-b from-indigo-100 to-indigo-200 border-indigo-300 text-indigo-900';
@@ -229,19 +236,21 @@ export function VirtualPiano({
                     </span>
                   )}
 
-                  {(showAllNoteNames || isC || isHeld || isLatched || isHighlighted) && (
+                  {(showAllNoteNames || isC || isHeld || isLatched || isHighlighted || isReference) && (
                     <span
                       className={`${compact ? 'text-[10px]' : 'text-[11px]'} font-medium tracking-tight ${
                         isHeld
                           ? 'text-indigo-50'
                           : isHighlighted || isLatched
                             ? 'font-bold text-zinc-950'
-                            : isC
-                              ? 'font-bold text-zinc-900'
-                              : 'text-zinc-500'
+                            : isReference
+                              ? 'font-bold text-sky-900'
+                              : isC
+                                ? 'font-bold text-zinc-900'
+                                : 'text-zinc-500'
                       }`}
                     >
-                      {key.noteName}
+                      {isReference && !isHeld && !isHighlighted ? `Start` : key.noteName}
                     </span>
                   )}
                 </button>
@@ -255,6 +264,7 @@ export function VirtualPiano({
             const isLatched = latchedNotes.has(key.midi);
             const isSustained = sustainedNotes.has(key.midi);
             const isHighlighted = Boolean(highlightedNotes?.has(key.midi));
+            const isReference = Boolean(referenceNotes?.has(key.midi));
 
             // Place black key straddling the right border of its preceding white key
             const leftPct = (key.whiteIndex + 1) * whiteKeyWidthPct - blackKeyWidthPct / 2;
@@ -270,6 +280,9 @@ export function VirtualPiano({
             } else if (isLatched) {
               keyClasses =
                 'bg-gradient-to-b from-emerald-500 to-emerald-600 border-emerald-300 text-zinc-950 translate-y-[1px] shadow-md shadow-emerald-500/40';
+            } else if (isReference) {
+              keyClasses =
+                'bg-gradient-to-b from-sky-600 to-sky-800 border-sky-300 text-white shadow-md shadow-sky-500/30 ring-1 ring-sky-300';
             } else if (isSustained) {
               keyClasses =
                 'bg-gradient-to-b from-indigo-900 to-indigo-950 border-indigo-400 text-indigo-200';
@@ -303,14 +316,16 @@ export function VirtualPiano({
                     {key.qwertyLabel}
                   </span>
                 )}
-                {(showAllNoteNames || isHeld || isLatched || isHighlighted) && (
+                {(showAllNoteNames || isHeld || isLatched || isHighlighted || isReference) && (
                   <span
                     className={`text-[9px] font-medium leading-none ${
                       isHeld
                         ? 'text-indigo-50'
                         : isHighlighted || isLatched
                           ? 'font-bold text-zinc-950'
-                          : 'text-zinc-400'
+                          : isReference
+                            ? 'font-bold text-sky-100'
+                            : 'text-zinc-400'
                     }`}
                   >
                     {key.noteName.replace(/\d+$/, '')}

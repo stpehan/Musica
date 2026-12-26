@@ -25,6 +25,7 @@ export interface TheoryGuideProps {
   /** False when hidden behind Study / Dashboard / Sandbox so position & lesson persist cleanly */
   isActive?: boolean;
   hasActiveSession?: boolean;
+  returnLabel?: string;
   onReturnToSession?: () => void;
 }
 
@@ -133,6 +134,7 @@ function renderLessonContent(lessonId: LessonId) {
 export function TheoryGuide({
   isActive = true,
   hasActiveSession,
+  returnLabel = 'Resume Study Session',
   onReturnToSession,
 }: TheoryGuideProps) {
   const [lesson, setLesson] = useState<LessonId>('basics');
@@ -290,7 +292,7 @@ export function TheoryGuide({
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Resume Study Session
+            {returnLabel}
           </button>
         )}
 
