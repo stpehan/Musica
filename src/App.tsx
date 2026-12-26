@@ -5,6 +5,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   Music,
+  Music2,
   Piano,
   Radio,
   RefreshCw,
@@ -25,10 +26,11 @@ import { CURRICULUM_CARDS } from './engine/curriculum';
 import { buildStudyQueue, getEffectiveNowMs } from './engine/srs';
 import { usePianoInput } from './hooks/usePianoInput';
 import { Dashboard } from './pages/Dashboard';
+import { SightReadingSandbox } from './pages/SightReadingSandbox';
 import { StudySession } from './pages/StudySession';
 import { TheoryGuide } from './pages/TheoryGuide';
 
-type ActiveTab = 'study' | 'theory' | 'sandbox';
+type ActiveTab = 'study' | 'sight-reading' | 'theory' | 'sandbox';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -135,7 +137,7 @@ export function App() {
   useEffect(() => {
     if (helpOpen) {
       piano.setQwertyActive(false);
-    } else if (activeTab === 'sandbox') {
+    } else if (activeTab === 'sandbox' || activeTab === 'sight-reading') {
       piano.setQwertyActive(true);
     } else if (activeTab === 'theory' || (activeTab === 'study' && !viewingSession)) {
       piano.setQwertyActive(false);
@@ -259,6 +261,18 @@ export function App() {
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
               {viewingSession ? 'Study Session' : 'Dashboard'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('sight-reading')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'sight-reading'
+                  ? 'bg-indigo-500 text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Music2 className="h-3.5 w-3.5" />
+              Sight-Reading
             </button>
             <button
               type="button"
@@ -444,6 +458,10 @@ export function App() {
                 onOpenTheoryGuide={() => setActiveTab('theory')}
                 onDataChanged={handleDataChanged}
               />
+            )}
+
+            {activeTab === 'sight-reading' && (
+              <SightReadingSandbox piano={piano} isActive={!helpOpen} />
             )}
 
             {activeTab === 'theory' && (

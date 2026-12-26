@@ -24,6 +24,8 @@ export interface StaffDisplayProps {
   timeSignature?: string;
   events: RhythmEvent[];
   feedbackState?: StaffFeedbackState;
+  /** Optional active event index for step-by-step sequences (completed = emerald, active = indigo) */
+  activeEventIndex?: number | null;
   /** Compact horizontal framing for narrow 2- or 3-column symbol cards */
   compact?: boolean;
   /** Optional caption shown subtly under the staff (e.g., revealed note name) */
@@ -57,7 +59,8 @@ function parsePitchForVexFlow(pitch: string): ParsedPitch {
 function buildStaveNotes(
   events: RhythmEvent[],
   clef: 'treble' | 'bass' | 'alto',
-  hasNonCKeySignature: boolean
+  hasNonCKeySignature: boolean,
+  activeEventIndex?: number | null
 ): {
   staveNotes: StaveNote[];
   ties: StaveTie[];
@@ -65,7 +68,8 @@ function buildStaveNotes(
 } {
   const staveNotes: StaveNote[] = [];
 
-  for (const ev of events) {
+  for (let evIdx = 0; evIdx < events.length; evIdx++) {
+    const ev = events[evIdx];
     const isRest = ev.notes.length === 0 || ev.duration.endsWith('r');
     const baseDur = ev.duration.replace(/r$/, '');
     const durWithDot = ev.dotted ? `${baseDur}d` : baseDur;
@@ -96,6 +100,15 @@ function buildStaveNotes(
             note.addModifier(new Accidental(p.accidental), idx);
           }
         });
+      }
+
+      // Apply optional step-by-step highlight colors (emerald completed, indigo active)
+      if (activeEventIndex !== undefined && activeEventIndex !== null) {
+        if (evIdx < activeEventIndex) {
+          note.setStyle({ fillStyle: '#059669', strokeStyle: '#059669' });
+        } else if (evIdx === activeEventIndex) {
+          note.setStyle({ fillStyle: '#4f46e5', strokeStyle: '#4f46e5' });
+        }
       }
     }
 
@@ -148,6 +161,7 @@ export function StaffDisplay({
   timeSignature,
   events,
   feedbackState = 'idle',
+  activeEventIndex = null,
   compact = false,
   caption,
   className = '',
@@ -195,7 +209,12 @@ export function StaffDisplay({
 
       if (events.length > 0) {
         const noteClef: 'treble' | 'bass' | 'alto' = clef === 'none' ? 'treble' : clef;
-        const { staveNotes, ties, beams } = buildStaveNotes(events, noteClef, hasNonCKey);
+        const { staveNotes, ties, beams } = buildStaveNotes(
+          events,
+          noteClef,
+          hasNonCKey,
+          activeEventIndex
+        );
         const voice = new Voice({ numBeats, beatValue });
         voice.setMode(VoiceMode.SOFT);
         voice.addTickables(staveNotes);
@@ -305,7 +324,7 @@ export function StaffDisplay({
     return () => {
       container.innerHTML = '';
     };
-  }, [clef, compact, events, keySignature, timeSignature]);
+  }, [activeEventIndex, clef, compact, events, keySignature, timeSignature]);
 
   const borderClasses =
     feedbackState === 'correct'

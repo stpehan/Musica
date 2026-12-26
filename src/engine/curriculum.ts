@@ -89,6 +89,15 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
     defaultEnabled: false,
   },
   {
+    id: 'melody-reading',
+    module: 'notation',
+    category: 'notation',
+    level: 'intermediate',
+    label: 'Melody Sight-Reading',
+    description: 'Play 4–5 note melodic phrases in order from treble & bass staves',
+    defaultEnabled: false,
+  },
+  {
     id: 'basic-durations',
     module: 'rhythm',
     category: 'rhythm',
@@ -1177,6 +1186,160 @@ function createKeySignatureCards(): CardDefinition[] {
   return cards;
 }
 
+interface MelodyMotifSpec {
+  id: string;
+  clef: 'treble' | 'bass';
+  keySignature: string;
+  keyLabel: string;
+  notes: string[];
+  durations: string[];
+  contourHint: string;
+}
+
+const MELODY_MOTIFS: readonly MelodyMotifSpec[] = [
+  {
+    id: 'treble-C-step-skip',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['C4', 'D4', 'E4', 'G4'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Steps up C → D → E, then skips a 3rd up to G4.',
+  },
+  {
+    id: 'treble-C-triad-arch',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['C4', 'E4', 'G4', 'E4', 'C4'],
+    durations: ['q', 'q', 'q', 'q', 'h'],
+    contourHint: 'Arpeggiates up and down the C Major triad (C–E–G–E–C).',
+  },
+  {
+    id: 'treble-C-descend',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['G4', 'F4', 'E4', 'D4', 'C4'],
+    durations: ['q', 'q', 'q', 'q', 'h'],
+    contourHint: 'Smooth 5-finger descending scale from G4 down to Middle C.',
+  },
+  {
+    id: 'treble-C-leap-resolve',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['E4', 'G4', 'F4', 'D4', 'C4'],
+    durations: ['q', 'q', 'q', 'q', 'h'],
+    contourHint: 'Skips up E4 → G4, steps down to F4, skips to D4, and resolves to C4.',
+  },
+  {
+    id: 'treble-C-upper-phrase',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['G4', 'A4', 'B4', 'C5'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Walks straight up the upper half of C Major from G4 to C5.',
+  },
+  {
+    id: 'treble-C-ode-motif',
+    clef: 'treble',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['E4', 'E4', 'F4', 'G4', 'G4'],
+    durations: ['q', 'q', 'q', 'q', 'h'],
+    contourHint: 'Classic Ode to Joy opening contour: repeated E4, step to F4, repeated G4.',
+  },
+  {
+    id: 'bass-C-triad-climb',
+    clef: 'bass',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['C3', 'E3', 'G3', 'C4'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Bass clef C Major arpeggio climbing up to Middle C (C4).',
+  },
+  {
+    id: 'bass-C-walking-line',
+    clef: 'bass',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['G2', 'A2', 'B2', 'C3'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Walks smoothly up from the bottom line (G2) to C3.',
+  },
+  {
+    id: 'bass-C-cadence-bass',
+    clef: 'bass',
+    keySignature: 'C',
+    keyLabel: 'C Major',
+    notes: ['C3', 'F3', 'G3', 'C3'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Classic I–IV–V–I bass root line: C3 → F3 → G3 → C3.',
+  },
+  {
+    id: 'treble-G-major-motif',
+    clef: 'treble',
+    keySignature: 'G',
+    keyLabel: 'G Major (F#)',
+    notes: ['G4', 'A4', 'B4', 'D5'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'In G Major: steps G → A → B then skips up a 3rd to D5.',
+  },
+  {
+    id: 'treble-G-leading-tone',
+    clef: 'treble',
+    keySignature: 'G',
+    keyLabel: 'G Major (F#)',
+    notes: ['G4', 'F#4', 'G4', 'B4'],
+    durations: ['q', 'q', 'q', 'h'],
+    contourHint: 'Remember the 1♯ key signature: the F dips to F#4 before resolving up to G4 → B4.',
+  },
+  {
+    id: 'treble-F-major-motif',
+    clef: 'treble',
+    keySignature: 'F',
+    keyLabel: 'F Major (Bb)',
+    notes: ['F4', 'G4', 'A4', 'Bb4', 'A4'],
+    durations: ['q', 'q', 'q', 'q', 'h'],
+    contourHint: 'Remember the 1♭ key signature: the 4th note is Bb4 (black key) before stepping back to A4.',
+  },
+];
+
+function createMelodyCards(): CardDefinition[] {
+  return MELODY_MOTIFS.map((m) => {
+    const midiSequence = m.notes
+      .map((n) => Midi.toMidi(n))
+      .filter((midi): midi is number => midi !== null)
+      .map((midi) => [midi]);
+
+    return {
+      id: `melody-${m.id}-play`,
+      conceptId: `melody-${m.id}`,
+      module: 'notation',
+      subTopic: 'melody-reading',
+      inputMode: 'midi_or_qwerty',
+      promptData: {
+        clef: m.clef,
+        keySignature: m.keySignature,
+        events: m.notes.map((n, idx) => ({
+          notes: [n],
+          duration: m.durations[idx] ?? 'q',
+        })),
+        progression: m.notes,
+        label: `Sight-read and play this ${m.clef} clef melody in order (${m.keyLabel})`,
+      },
+      expectedAnswer: {
+        midiSequence,
+        matchMode: 'exact_midi',
+        canonicalText: m.notes.join(' → '),
+      },
+      explanation: `${m.notes.join(' → ')}: ${m.contourHint}`,
+    };
+  });
+}
+
 export const CURRICULUM_CARDS: readonly CardDefinition[] = [
   ...createSingleNoteCards(
     'treble',
@@ -1198,6 +1361,7 @@ export const CURRICULUM_CARDS: readonly CardDefinition[] = [
     true
   ),
   ...createKeySignatureCards(),
+  ...createMelodyCards(),
   ...BASIC_RHYTHM_CARDS,
   ...DOTTED_AND_TIES_CARDS,
   ...EAR_INTERVAL_CARDS,

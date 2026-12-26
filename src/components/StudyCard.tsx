@@ -551,6 +551,9 @@ export function StudyCard({
             timeSignature={card.promptData.timeSignature}
             events={card.promptData.events ?? []}
             feedbackState={staffFeedback}
+            activeEventIndex={
+              isSequenceCard && status === 'answering' ? sequenceStepIndex : null
+            }
             caption={
               status !== 'answering' && card.expectedAnswer.canonicalText
                 ? `Answer: ${card.expectedAnswer.canonicalText}`
@@ -560,16 +563,18 @@ export function StudyCard({
         )}
       </div>
 
-      {/* Step-by-step Progression Chord Stepper (for playable progression cards) */}
+      {/* Step-by-step Sequence Stepper (hides upcoming note names on melody sight-reading cards!) */}
       {isSequenceCard && card.promptData.progression && (
         <div className="mx-auto flex flex-wrap items-center justify-center gap-2">
           {card.promptData.progression.map((symbol, idx) => {
             const isDone = status === 'correct' || idx < sequenceStepIndex;
             const isCurrent = status === 'answering' && idx === sequenceStepIndex;
+            const hideUpcomingLabel =
+              card.subTopic === 'melody-reading' && status === 'answering' && !isDone;
             return (
               <div key={`${symbol}-${idx}`} className="flex items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 font-mono text-sm font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-bold transition ${
                     isDone
                       ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                       : isCurrent
@@ -578,7 +583,7 @@ export function StudyCard({
                   }`}
                 >
                   {isDone && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />}
-                  {symbol}
+                  {hideUpcomingLabel ? `#${idx + 1}` : symbol}
                 </span>
                 {idx < (card.promptData.progression?.length ?? 0) - 1 && (
                   <span className="text-xs text-zinc-600">→</span>
