@@ -2,18 +2,61 @@ import { Midi } from 'tonal';
 import type { CardDefinition, ModuleType, RhythmEvent } from '../db/types';
 import { pianoAudio } from './audio';
 
+export type TopicCategory = 'notation' | 'rhythm' | 'harmony' | 'ear';
+export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced';
+
+export interface TopicCategoryInfo {
+  id: TopicCategory;
+  label: string;
+  description: string;
+}
+
+export interface TopicPreset {
+  id: string;
+  label: string;
+  description: string;
+  subTopicIds: readonly string[];
+}
+
 export interface SubTopicInfo {
   id: string;
   module: ModuleType;
+  category: TopicCategory;
+  level: DifficultyTier;
   label: string;
   description: string;
   defaultEnabled: boolean;
 }
 
+export const TOPIC_CATEGORY_CATALOG: readonly TopicCategoryInfo[] = [
+  {
+    id: 'notation',
+    label: 'Reading & Notation',
+    description: 'Treble & bass staves, accidentals, and sight-reading fundamentals',
+  },
+  {
+    id: 'rhythm',
+    label: 'Rhythm & Timing',
+    description: 'Note durations, rests, dots, ties, and beamed rhythm figures',
+  },
+  {
+    id: 'harmony',
+    label: 'Chords & Harmony',
+    description: 'Major & minor triads and Roman numeral chord progressions',
+  },
+  {
+    id: 'ear',
+    label: 'Ear Training',
+    description: 'Audio-first recognition of intervals and musical distance',
+  },
+] as const;
+
 export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'treble-naturals',
     module: 'notation',
+    category: 'notation',
+    level: 'beginner',
     label: 'Treble Clef Naturals',
     description: 'C4–G5 sight-reading (Play & Name)',
     defaultEnabled: true,
@@ -21,6 +64,8 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'bass-naturals',
     module: 'notation',
+    category: 'notation',
+    level: 'beginner',
     label: 'Bass Clef Naturals',
     description: 'F2–C4 sight-reading (Play & Name)',
     defaultEnabled: false,
@@ -28,6 +73,8 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'accidentals',
     module: 'notation',
+    category: 'notation',
+    level: 'beginner',
     label: 'Sharps & Flats',
     description: 'Treble accidentals (F#, Bb, C#, Eb, G#)',
     defaultEnabled: false,
@@ -35,6 +82,8 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'basic-durations',
     module: 'rhythm',
+    category: 'rhythm',
+    level: 'beginner',
     label: 'Note Values & Rests',
     description: 'Whole, Half, Quarter, Eighth notes & rests',
     defaultEnabled: true,
@@ -42,20 +91,17 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'dotted-and-ties',
     module: 'rhythm',
+    category: 'rhythm',
+    level: 'intermediate',
     label: 'Dotted Notes & Ties',
     description: 'Dotted half/quarter notes, ties, and beamed eighths',
     defaultEnabled: false,
   },
   {
-    id: 'ear-intervals',
-    module: 'chords',
-    label: 'Ear Training: Intervals',
-    description: 'Audio-first recognition of 3rds, 4ths, 5ths & Octaves',
-    defaultEnabled: true,
-  },
-  {
     id: 'root-triads',
     module: 'chords',
+    category: 'harmony',
+    level: 'intermediate',
     label: 'Major & Minor Triads',
     description: 'Play, name & hear root-position chords (C, F, G, D, Am, Dm, Em, Cm)',
     defaultEnabled: false,
@@ -63,9 +109,54 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
   {
     id: 'common-progressions',
     module: 'progressions',
+    category: 'harmony',
+    level: 'intermediate',
     label: 'Chord Progressions',
     description: 'Roman numeral analysis & playing ii–V–I, I–V–vi–IV, I–IV–V',
     defaultEnabled: false,
+  },
+  {
+    id: 'ear-intervals',
+    module: 'chords',
+    category: 'ear',
+    level: 'beginner',
+    label: 'Ear Training: Intervals',
+    description: 'Audio-first recognition of 3rds, 4ths, 5ths & Octaves',
+    defaultEnabled: true,
+  },
+] as const;
+
+export const TOPIC_PRESETS: readonly TopicPreset[] = [
+  {
+    id: 'beginner-1',
+    label: 'Beginner 1 · Starter',
+    description: 'Treble clef, basic rhythm & intervals',
+    subTopicIds: ['treble-naturals', 'basic-durations', 'ear-intervals'],
+  },
+  {
+    id: 'beginner-2',
+    label: 'Beginner 2 · Full Basics',
+    description: 'Adds bass clef, sharps/flats & dotted/tied rhythms',
+    subTopicIds: [
+      'treble-naturals',
+      'bass-naturals',
+      'accidentals',
+      'basic-durations',
+      'dotted-and-ties',
+      'ear-intervals',
+    ],
+  },
+  {
+    id: 'harmony-focus',
+    label: 'Chords & Keys',
+    description: 'Triads, Roman numeral progressions & ear training',
+    subTopicIds: ['root-triads', 'common-progressions', 'ear-intervals'],
+  },
+  {
+    id: 'all-topics',
+    label: 'All Topics',
+    description: 'Enable every available topic',
+    subTopicIds: SUBTOPIC_CATALOG.map((s) => s.id),
   },
 ] as const;
 

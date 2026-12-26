@@ -1,13 +1,19 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
   Download,
   FastForward,
   Flame,
   GraduationCap,
+  Headphones,
+  Layers,
+  Music,
   Play,
   Plus,
   RotateCcw,
@@ -21,7 +27,13 @@ import {
   resetAllProgress,
 } from '../db/database';
 import type { UserSettings } from '../db/types';
-import { SUBTOPIC_CATALOG } from '../engine/curriculum';
+import {
+  SUBTOPIC_CATALOG,
+  TOPIC_CATEGORY_CATALOG,
+  TOPIC_PRESETS,
+  type DifficultyTier,
+  type TopicCategory,
+} from '../engine/curriculum';
 import type { StudyQueueSummary } from '../engine/srs';
 
 export interface DashboardProps {
@@ -36,11 +48,26 @@ export interface DashboardProps {
   onDataChanged: () => Promise<void>;
 }
 
-const MODULE_ACCENT: Record<string, string> = {
-  notation: 'text-sky-300 bg-sky-500/10 border-sky-500/25',
-  rhythm: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
-  chords: 'text-violet-300 bg-violet-500/10 border-violet-500/25',
-  progressions: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25',
+const LEVEL_BADGE: Record<DifficultyTier, { label: string; classes: string }> = {
+  beginner: {
+    label: 'Beginner',
+    classes: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25',
+  },
+  intermediate: {
+    label: 'Intermediate',
+    classes: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
+  },
+  advanced: {
+    label: 'Advanced',
+    classes: 'text-violet-300 bg-violet-500/10 border-violet-500/25',
+  },
+};
+
+const CATEGORY_ICON: Record<TopicCategory, { icon: typeof Music; accent: string }> = {
+  notation: { icon: Music, accent: 'text-sky-400' },
+  rhythm: { icon: Clock, accent: 'text-amber-400' },
+  harmony: { icon: Layers, accent: 'text-emerald-400' },
+  ear: { icon: Headphones, accent: 'text-violet-400' },
 };
 
 export function Dashboard({
@@ -61,7 +88,58 @@ export function Dashboard({
   } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const enabledSet = new Set(settings.enabledSubTopics);
+  const enabledSet = useMemo(() => new Set(settings.enabledSubTopics), [settings.enabledSubTopics]);
+
+  // Default to expanding pillars that currently have at least one active topic
+  const [expandedCategories, setExpandedCategories] = useState<Set<TopicCategory>>(() => {
+    const initial = new Set<TopicCategory>();
+    for (const topic of SUBTOPIC_CATALOG) {
+      if (settings.enabledSubTopics.includes(topic.id)) {
+        initial.add(topic.category);
+      }
+    }
+    if (initial.size === 0) {
+      initial.add('notation');
+    }
+    return initial;
+  });
+
+  const toggleCategory = (category: TopicCategory) => {
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) {
+        next.delete(category);
+      } else {
+        next.add(category);
+      }
+      return next;
+    });
+  };
+
+  const allCategoriesExpanded = expandedCategories.size === TOPIC_CATEGORY_CATALOG.length;
+
+  const toggleExpandAllCategories = () => {
+    if (allCategoriesExpanded) {
+      setExpandedCategories(new Set());
+    } else {
+      setExpandedCategories(new Set(TOPIC_CATEGORY_CATALOG.map((c) => c.id)));
+    }
+  };
+
+  const applyPreset = async (subTopicIds: readonly string[]) => {
+    await onUpdateSettings({ enabledSubTopics: [...subTopicIds] });
+    // Expand every pillar touched by the chosen preset so changes are immediately visible
+    const touched = new Set<TopicCategory>();
+    for (const topic of SUBTOPIC_CATALOG) {
+      if (subTopicIds.includes(topic.id)) {
+        touched.add(topic.category);
+      }
+    }
+    setExpandedCategories(touched);
+  };
+
+  const isPresetActive = (subTopicIds: readonly string[]): boolean =>
+    subTopicIds.length === enabledSet.size && subTopicIds.every((id) => enabledSet.has(id));
 
   const toggleSubTopic = async (subTopicId: string) => {
     const next = new Set(enabledSet);
@@ -309,82 +387,198 @@ export function Dashboard({
         </div>
       </section>
 
-      {/* Learning Topics Selector */}
-      <section className="rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Learning Topics — Collapsible Skill Pillars + Level Badges + Starter Presets */}
+      <section className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/55 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">Learning Topics</h3>
             <p className="text-xs text-zinc-400">
-              Mix and match any topics you want in your daily spaced repetition queue.
+              Choose a starter preset or expand any skill pillar to customize your daily queue.
             </p>
           </div>
-          <span className="font-mono text-xs text-zinc-500">
-            {settings.enabledSubTopics.length} / {SUBTOPIC_CATALOG.length} active
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs text-zinc-500">
+              {settings.enabledSubTopics.length} / {SUBTOPIC_CATALOG.length} active
+            </span>
+            <button
+              type="button"
+              onClick={toggleExpandAllCategories}
+              className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+            >
+              {allCategoriesExpanded ? 'Collapse All' : 'Expand All'}
+            </button>
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SUBTOPIC_CATALOG.map((topic) => {
-            const isEnabled = enabledSet.has(topic.id);
-            const stats = summary.perSubTopic.get(topic.id) ?? {
-              total: 0,
-              due: 0,
-              newCount: 0,
-              learning: 0,
-              mastered: 0,
-            };
-
+        {/* 1-Click Starter Presets */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-zinc-500">Presets:</span>
+          {TOPIC_PRESETS.map((preset) => {
+            const active = isPresetActive(preset.subTopicIds);
             return (
               <button
-                key={topic.id}
+                key={preset.id}
                 type="button"
-                onClick={() => void toggleSubTopic(topic.id)}
-                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition ${
-                  isEnabled
-                    ? 'border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/15'
-                    : 'border-zinc-800 bg-zinc-950/60 opacity-75 hover:border-zinc-700 hover:opacity-100'
+                title={preset.description}
+                onClick={() => void applyPreset(preset.subTopicIds)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  active
+                    ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-200'
+                    : 'border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded border ${
-                          isEnabled
-                            ? 'border-indigo-400 bg-indigo-500 text-white'
-                            : 'border-zinc-600 bg-zinc-900'
-                        }`}
-                      >
-                        {isEnabled && <CheckCircle2 className="h-3 w-3" />}
-                      </span>
-                      <span className="text-sm font-semibold text-zinc-100">{topic.label}</span>
-                    </div>
-                    <p className="text-xs text-zinc-400">{topic.description}</p>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold capitalize ${
-                      MODULE_ACCENT[topic.module] ?? ''
-                    }`}
-                  >
-                    {topic.id === 'ear-intervals' ? 'Ear' : topic.module}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-2.5 font-mono text-[11px]">
-                  <div className="flex items-center gap-2.5">
-                    <span className={stats.due > 0 ? 'text-amber-300' : 'text-zinc-500'}>
-                      {stats.due} due
-                    </span>
-                    <span className={stats.newCount > 0 ? 'text-sky-300' : 'text-zinc-500'}>
-                      {stats.newCount} new
-                    </span>
-                  </div>
-                  <span className="text-zinc-500">
-                    {stats.mastered}/{stats.total} mastered
-                  </span>
-                </div>
+                {preset.label}
               </button>
+            );
+          })}
+        </div>
+
+        {/* Collapsible Skill Pillars */}
+        <div className="space-y-2.5">
+          {TOPIC_CATEGORY_CATALOG.map((category) => {
+            const topicsInCategory = SUBTOPIC_CATALOG.filter((t) => t.category === category.id);
+            const isExpanded = expandedCategories.has(category.id);
+            const Icon = CATEGORY_ICON[category.id].icon;
+            const iconAccent = CATEGORY_ICON[category.id].accent;
+
+            let activeInCat = 0;
+            let dueInCat = 0;
+            let newInCat = 0;
+            let masteredInCat = 0;
+            let totalCardsInCat = 0;
+
+            for (const t of topicsInCategory) {
+              if (enabledSet.has(t.id)) activeInCat++;
+              const st = summary.perSubTopic.get(t.id);
+              if (st) {
+                dueInCat += st.due;
+                newInCat += st.newCount;
+                masteredInCat += st.mastered;
+                totalCardsInCat += st.total;
+              }
+            }
+
+            return (
+              <div
+                key={category.id}
+                className="overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950/50"
+              >
+                {/* Accordion Header */}
+                <button
+                  type="button"
+                  onClick={() => toggleCategory(category.id)}
+                  aria-expanded={isExpanded}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-zinc-900/60"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {isExpanded ? (
+                      <ChevronDown className="h-4 w-4 text-zinc-400" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-zinc-500" />
+                    )}
+                    <Icon className={`h-4 w-4 ${iconAccent}`} />
+                    <div>
+                      <span className="text-sm font-semibold text-zinc-100">{category.label}</span>
+                      <span className="ml-2 hidden text-xs text-zinc-500 sm:inline">
+                        {category.description}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 font-mono text-[11px]">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-semibold ${
+                        activeInCat > 0
+                          ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300'
+                          : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+                      }`}
+                    >
+                      {activeInCat}/{topicsInCategory.length} active
+                    </span>
+                    <span className={dueInCat > 0 ? 'text-amber-300' : 'text-zinc-500'}>
+                      {dueInCat} due
+                    </span>
+                    <span className={newInCat > 0 ? 'text-sky-300' : 'text-zinc-500'}>
+                      {newInCat} new
+                    </span>
+                    <span className="hidden text-zinc-500 md:inline">
+                      {masteredInCat}/{totalCardsInCat} mastered
+                    </span>
+                  </div>
+                </button>
+
+                {/* Expanded Topic Cards */}
+                {isExpanded && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-zinc-800/80 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {topicsInCategory.map((topic) => {
+                      const isEnabled = enabledSet.has(topic.id);
+                      const stats = summary.perSubTopic.get(topic.id) ?? {
+                        total: 0,
+                        due: 0,
+                        newCount: 0,
+                        learning: 0,
+                        mastered: 0,
+                      };
+                      const levelBadge = LEVEL_BADGE[topic.level];
+
+                      return (
+                        <button
+                          key={topic.id}
+                          type="button"
+                          onClick={() => void toggleSubTopic(topic.id)}
+                          className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 text-left transition ${
+                            isEnabled
+                              ? 'border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/15'
+                              : 'border-zinc-800 bg-zinc-900/50 opacity-80 hover:border-zinc-700 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                    isEnabled
+                                      ? 'border-indigo-400 bg-indigo-500 text-white'
+                                      : 'border-zinc-600 bg-zinc-900'
+                                  }`}
+                                >
+                                  {isEnabled && <CheckCircle2 className="h-3 w-3" />}
+                                </span>
+                                <span className="text-sm font-semibold text-zinc-100">
+                                  {topic.label}
+                                </span>
+                              </div>
+                              <p className="text-xs text-zinc-400">{topic.description}</p>
+                            </div>
+
+                            <span
+                              className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${levelBadge.classes}`}
+                            >
+                              {levelBadge.label}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-zinc-800/70 pt-2 font-mono text-[11px]">
+                            <div className="flex items-center gap-2.5">
+                              <span className={stats.due > 0 ? 'text-amber-300' : 'text-zinc-500'}>
+                                {stats.due} due
+                              </span>
+                              <span
+                                className={stats.newCount > 0 ? 'text-sky-300' : 'text-zinc-500'}
+                              >
+                                {stats.newCount} new
+                              </span>
+                            </div>
+                            <span className="text-zinc-500">
+                              {stats.mastered}/{stats.total} mastered
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
