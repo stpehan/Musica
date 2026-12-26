@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Music Theory SRS',
-        short_name: 'Theory SRS',
+        name: 'Musica',
+        short_name: 'Musica',
         description:
           'Local-first spaced repetition trainer for sheet music, rhythm, ear training, chords & progressions.',
         theme_color: '#09090b',

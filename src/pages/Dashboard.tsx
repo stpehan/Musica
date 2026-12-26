@@ -82,7 +82,7 @@ export function Dashboard({
       const dateStr = new Date().toISOString().slice(0, 10);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `music-theory-srs-backup-${dateStr}.json`;
+      a.download = `musica-backup-${dateStr}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setBackupNotice({

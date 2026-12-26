@@ -1,4 +1,4 @@
-# Music Theory SRS
+# Musica
 
 A personal, local-first spaced repetition music theory and piano trainer built with **React, TypeScript, Vite, Tailwind CSS, VexFlow 5, Tone.js, Tonal.js, Dexie.js, and `ts-fsrs`**.
 
@@ -28,13 +28,13 @@ A personal, local-first spaced repetition music theory and piano trainer built w
 ### Setup & Run
 ```bash
 git clone <your-repo-url>
-cd music-theory-srs
+cd musica
 npm install
 npm run build
 ```
 
 Then either:
-* **Double-click `Start Music Theory SRS.bat`** on Windows (starts the local production server at `http://localhost:4173/` and opens your browser), **or**
+* **Double-click `Start Musica.bat`** on Windows (starts the local production server at `http://localhost:4173/` and opens your browser), **or**
 * Run `node serve.mjs` (production PWA on `http://localhost:4173/`), **or**
 * Run `npm run dev` (development mode with hot reload on `http://localhost:5173/`).
 

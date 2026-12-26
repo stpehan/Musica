@@ -63,7 +63,7 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`  Music Theory SRS is ready at: ${URL}`);
+  console.log(`  Musica is ready at: ${URL}`);
   console.log('  Keep this window open (or minimized) while practicing.');
   console.log('  Close this window whenever you want to stop the server.\n');
   exec(`start "" "${URL}"`);

@@ -1,10 +1,10 @@
 @echo off
 setlocal
-title Music Theory SRS - Local Server (Close to Stop)
+title Musica - Local Server (Close to Stop)
 cd /d "%~dp0"
 
 echo ========================================================
-echo   Music Theory SRS - Local Production Launcher (PWA)
+echo   Musica - Local Production Launcher (PWA)
 echo ========================================================
 echo.
 

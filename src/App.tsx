@@ -195,7 +195,7 @@ export function App() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-lg font-semibold tracking-tight text-zinc-50">
-                  Music Theory SRS
+                  Musica
                 </h1>
                 <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
                   FSRS · Local-First
