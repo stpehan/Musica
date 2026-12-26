@@ -1,21 +1,17 @@
 # Musica
 
-A personal, local-first spaced repetition music theory and piano trainer built with **React, TypeScript, Vite, Tailwind CSS, VexFlow 5, Tone.js, Tonal.js, Dexie.js, and `ts-fsrs`**.
+A personal, local-first music theory trainer, procedural drill studio, and spaced-repetition piano app built with **React 19, TypeScript, Vite 6, Tailwind CSS v4, VexFlow 5, Tone.js, Tonal.js, Dexie.js, and `ts-fsrs`**.
 
 ## Features
-* **FSRS Spaced Repetition (`ts-fsrs`):** Modern Anki-style scheduling (`Again`, `Hard`, `Good`, `Easy`) with intra-day learning steps, sibling burying, daily new-card caps, and a manual **Advance +1 Day** button.
-* **Multi-Modal Practice Across 8 Learning Topics (113 Cards):**
-  * Treble & Bass Clef sight-reading (`Play on Keys` & `Type Answer`)
-  * Sharps & Flats (strict staff enharmonic checking)
-  * Note Values, Rests, Dots, Ties & Beaming
-  * Ear Training (intervals & Major/Minor triads with hidden notation revealed on answer)
-  * Major & Minor Triads + Roman Numeral Chord Progressions (`ii–V–I`, `I–V–vi–IV`, `I–IV–V–I`) with step-by-step keyboard playing
+* **Procedural Drills (Main Tab):** Endless, freshly generated exercises across 10 topics (*Treble & Bass Notes, Sharps & Flats, Key Signatures, Visual Intervals, Triads, Chord Inversions with bass-note enforcement, Seventh Chords, Chord Progressions, and Ear Training*). Includes **Piano Only / Type & Quiz / Mixed** filtering, live **Auto-Advance vs. Press Enter** pacing, anti-repeat signatures, and optional **Focus Weak Spots** adaptive weighting.
+* **Flashcards (`ts-fsrs` Spaced Repetition):** Dedicated **Terminology & Symbols** section (77 cards across 6 decks: *Notation & Rhythm, Dynamics, Tempo, Articulation & Expression, Roadmaps & Form, Harmony & Theory*) plus 14 classic multi-modal SRS decks (238 cards) with sibling burying, daily new-card caps, and **Advance +1 Day**.
+* **4-Level Sight-Reading Sandbox:** Procedural 4-bar Treble, Bass, and Grand Staff sheet music with BPM playback and a stress-free Wait-Mode pitch cursor.
+* **Interactive Theory Guide & Searchable Glossary:** 5 chapters (13 interactive lessons with live VexFlow notation and click-to-hear Salamander Grand Piano demos for scales, intervals, chords, dynamics, tempos, articulations, and cadences) plus an A–Z searchable **Musical Glossary** synced with the Terminology flashcards.
 * **Real Grand Piano Audio & Flexible Input:**
-  * Eagerly preloaded Salamander Grand Piano samples via `Tone.Sampler` (plus Warm Synth & Electric Piano timbres)
-  * **Web MIDI API** (USB keyboards + Sustain Pedal CC64) in Chrome & Edge
-  * **FL Studio-style QWERTY piano mapping** (`Z–M`, `Q–P`, `[` / `]` octave shift) + **Chord Latch Mode (`Tab`)** for laptops with key rollover
-* **Interactive 6-Lesson Theory Guide:** Start-from-zero visual primer with live VexFlow notation and click-to-hear demos.
-* **Local-First & Offline PWA:** All progress is saved in IndexedDB via Dexie.js with JSON Backup/Restore and Workbox offline PWA support.
+  * Eagerly preloaded Salamander Grand Piano samples via `Tone.Sampler`, plus **Warm Synth** and **Electric Piano** timbres switchable anytime from the top bar (persisted locally).
+  * **Web MIDI API** (USB keyboards + Sustain Pedal CC64) in Chrome & Edge.
+  * **FL Studio-style QWERTY piano mapping** (`Z–M`, `Q–P`, `[` / `]` octave shift) + **Chord Latch Mode (`Tab`)** for laptops with key rollover.
+* **Local-First & Offline PWA:** All progress, drill stats, and settings are saved locally in IndexedDB via Dexie.js with JSON Backup/Restore and Workbox offline PWA support.
 
 ---
 
@@ -27,8 +23,8 @@ A personal, local-first spaced repetition music theory and piano trainer built w
 
 ### Setup & Run
 ```bash
-git clone <your-repo-url>
-cd musica
+git clone https://github.com/stpehan/Musica.git
+cd Musica
 npm install
 npm run build
 ```
@@ -41,6 +37,6 @@ Then either:
 > **Windows / Cross-Machine Tip:** If `npm install` ever reports a missing `@tailwindcss/oxide` native binding on a different machine, delete `node_modules` and `package-lock.json`, then run `npm install` again.
 
 ## Syncing Progress Between Devices
-Browser IndexedDB data stays local per device/URL. Use **Dashboard → Local Storage & Backups → Export JSON Backup** and **Import Backup** to transfer your FSRS progress between computers.
+Browser IndexedDB data stays local per device/URL. Use **Flashcards → Local Storage & Backups → Export JSON Backup** and **Import Backup** to transfer your progress, drill stats, and settings between computers.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for full technical architecture and roadmap notes.

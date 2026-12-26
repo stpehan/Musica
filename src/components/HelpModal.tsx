@@ -44,7 +44,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                 How to Play, Controls &amp; Shortcuts
               </h2>
               <p className="text-xs text-zinc-400">
-                Flashcards, FSRS spaced repetition, MIDI, and FL-Studio QWERTY bindings
+                Procedural drills, terminology flashcards, sight-reading, MIDI &amp; QWERTY controls
               </p>
             </div>
           </div>
@@ -61,25 +61,31 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
 
         {/* Body */}
         <div className="mt-5 space-y-5">
-          {/* How FSRS & Dashboard Work */}
+          {/* How Musica Works */}
           <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/55 p-4">
-            <h3 className="text-sm font-bold text-zinc-100">How Studying Works</h3>
+            <h3 className="text-sm font-bold text-zinc-100">How Practice Modes Work</h3>
             <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-zinc-300">
               <li>
-                <strong className="text-indigo-300">1. Pick Learning Topics:</strong> On the{' '}
-                <strong>Dashboard</strong>, toggle whichever topics you want to mix together, then
-                click <strong>Start Study Session</strong>.
+                <strong className="text-indigo-300">1. Drills (Main Tab):</strong> Endless,
+                freshly randomized notes, intervals, key signatures, triads, inversions, 7ths,
+                progressions &amp; ear training. Filter by <strong>Piano Only / Type &amp; Quiz / Mixed</strong>,
+                switch between <strong>Auto-Advance</strong> and <strong>Press Enter</strong>{' '}
+                mid-session, and toggle <strong>Focus Weak Spots</strong> to drill lower-accuracy
+                topics more often.
               </li>
               <li>
-                <strong className="text-emerald-300">2. Rate Your Recall (FSRS):</strong> After
-                answering each card, rate how easily you remembered it (
-                <strong>1 Again · 2 Hard · 3 Good · 4 Easy</strong>). Missed cards come back right
-                away in the same session; mastered cards wait days or weeks.
+                <strong className="text-fuchsia-300">2. Flashcards (FSRS):</strong> Spaced
+                repetition for <strong>Terminology &amp; Symbols</strong> (dynamics, tempo,
+                articulation, roadmaps &amp; harmony vocabulary) plus the classic SRS decks. Rate
+                recall with <strong>1 Again · 2 Hard · 3 Good · 4 Easy</strong>, or use{' '}
+                <strong>Advance +1 Day</strong> to unlock tomorrow&apos;s reviews early.
               </li>
               <li>
-                <strong className="text-amber-300">3. Advance +1 Day:</strong> Want to keep
-                practicing tomorrow&apos;s due reviews right now without waiting for the clock? Use{' '}
-                <strong>Advance +1 Day</strong> on the Dashboard.
+                <strong className="text-emerald-300">3. Sight-Reading, Theory &amp; Sound:</strong>{' '}
+                Practice 4-bar generated sheet music in <strong>Sight-Reading</strong>, look up any
+                concept in the <strong>Theory Guide &amp; Glossary</strong>, and click the top-bar
+                sound pill (<strong>Grand Piano / Warm Synth / Electric Piano</strong>) anytime to
+                cycle timbres.
               </li>
             </ul>
           </div>
@@ -117,9 +123,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
               </div>
             </div>
 
-            {/* Study Shortcuts */}
+            {/* Keyboard Shortcuts */}
             <div className="space-y-3 rounded-xl border border-zinc-800/90 bg-zinc-900/60 p-4">
-              <h3 className="text-sm font-bold text-zinc-100">Study Session Shortcuts</h3>
+              <h3 className="text-sm font-bold text-zinc-100">Keyboard Shortcuts</h3>
               <ul className="space-y-2 text-xs text-zinc-300">
                 <li className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-3 py-2">
                   <span>Shift Piano Octave Down / Up</span>
@@ -142,7 +148,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                   <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono">1 · 2 · 3 · 4</kbd>
                 </li>
                 <li className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-3 py-2">
-                  <span>Accept Suggested Rating &amp; Next</span>
+                  <span>Arm Piano / Next Drill / Accept Rating</span>
                   <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono">Enter</kbd>
                 </li>
               </ul>

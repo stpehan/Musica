@@ -19,6 +19,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   qwertyLatchMode: false,
   autoAdvanceOnCleanPass: false,
   volumeDb: -4,
+  preferredTimbre: 'grand-piano',
   preferredMidiInputId: null,
   drillEnabledTopics: DRILL_TOPICS.filter((t) => t.defaultEnabled).map((t) => t.id),
   drillInputFilter: 'all',

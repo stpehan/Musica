@@ -111,6 +111,7 @@ export interface UserSettings {
   qwertyLatchMode: boolean;
   autoAdvanceOnCleanPass: boolean;
   volumeDb: number;
+  preferredTimbre: 'grand-piano' | 'warm-piano' | 'electric-piano';
   preferredMidiInputId: string | null;
   /** Procedural Drills preferences */
   drillEnabledTopics: string[];

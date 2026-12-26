@@ -46,7 +46,11 @@ import { Dashboard } from './pages/Dashboard';
 import { DrillsPage } from './pages/DrillsPage';
 import { SightReadingSandbox } from './pages/SightReadingSandbox';
 import { StudySession } from './pages/StudySession';
-import { TheoryGuide } from './pages/TheoryGuide';
+import {
+  TheoryGuide,
+  getTheoryLessonForTopic,
+  type TheoryLessonId,
+} from './pages/TheoryGuide';
 
 type ActiveTab = 'drills' | 'study' | 'sight-reading' | 'theory' | 'sandbox';
 
@@ -76,6 +80,10 @@ export function App() {
   const [drillSessionClean, setDrillSessionClean] = useState(0);
   const [drillCurrentStreak, setDrillCurrentStreak] = useState(0);
   const [theoryReturnTarget, setTheoryReturnTarget] = useState<'drills' | 'study'>('drills');
+  const [theoryJumpTarget, setTheoryJumpTarget] = useState<{
+    lessonId: TheoryLessonId;
+    nonce: number;
+  } | null>(null);
 
   // Active study session queue (kept mounted when paused on Dashboard/Theory Guide)
   const [sessionQueue, setSessionQueue] = useState<CardDefinition[] | null>(null);
@@ -110,6 +118,7 @@ export function App() {
     if (!hydratedPrefsRef.current) {
       hydratedPrefsRef.current = true;
       piano.setVolumeDb(loadedSettings.volumeDb);
+      piano.setTimbre(loadedSettings.preferredTimbre);
       piano.setLatchMode(loadedSettings.qwertyLatchMode);
       piano.setSelectedMidiDeviceId(loadedSettings.preferredMidiInputId);
     }
@@ -122,11 +131,12 @@ export function App() {
     void refreshFromDb();
   }, [refreshFromDb]);
 
-  // Persist user audio volume, latch mode, and MIDI device selection to Dexie
+  // Persist user audio volume, timbre, latch mode, and MIDI device selection to Dexie
   useEffect(() => {
     if (!dbLoaded || !hydratedPrefsRef.current) return;
     if (
       settings.volumeDb === piano.volumeDb &&
+      settings.preferredTimbre === piano.timbre &&
       settings.qwertyLatchMode === piano.latchMode &&
       settings.preferredMidiInputId === piano.selectedMidiDeviceId
     ) {
@@ -135,6 +145,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       void saveUserSettings({
         volumeDb: piano.volumeDb,
+        preferredTimbre: piano.timbre,
         qwertyLatchMode: piano.latchMode,
         preferredMidiInputId: piano.selectedMidiDeviceId,
       }).then(setSettings);
@@ -144,8 +155,10 @@ export function App() {
     dbLoaded,
     piano.latchMode,
     piano.selectedMidiDeviceId,
+    piano.timbre,
     piano.volumeDb,
     settings.preferredMidiInputId,
+    settings.preferredTimbre,
     settings.qwertyLatchMode,
     settings.volumeDb,
   ]);
@@ -368,6 +381,20 @@ export function App() {
     setDrillStatsMap(new Map());
   }, []);
 
+  const handleOpenTheoryForTopic = useCallback(
+    (returnTo: 'drills' | 'study', subTopic?: string) => {
+      setTheoryReturnTarget(returnTo);
+      if (subTopic) {
+        setTheoryJumpTarget({
+          lessonId: getTheoryLessonForTopic(subTopic),
+          nonce: Date.now(),
+        });
+      }
+      setActiveTab('theory');
+    },
+    []
+  );
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:px-6 lg:px-8">
@@ -459,13 +486,27 @@ export function App() {
 
           {/* Status & Audio Quick Controls (anchored right) */}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* Audio Status */}
+            {/* Audio Status & Quick Timbre Cycler */}
             <button
               type="button"
-              onClick={() => void piano.unlockAudio()}
+              onClick={() => {
+                if (!piano.audioUnlocked) {
+                  void piano.unlockAudio();
+                  return;
+                }
+                const cycle = ['grand-piano', 'warm-piano', 'electric-piano'] as const;
+                const nextTimbre =
+                  cycle[(cycle.indexOf(piano.timbre) + 1) % cycle.length] ?? 'grand-piano';
+                piano.setTimbre(nextTimbre);
+              }}
+              title={
+                piano.audioUnlocked
+                  ? 'Click to cycle piano sound (Grand Piano → Warm Synth → Electric Piano)'
+                  : 'Click to enable audio'
+              }
               className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                 piano.audioUnlocked
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400/50 hover:bg-emerald-500/20'
                   : 'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
               }`}
             >
@@ -480,8 +521,10 @@ export function App() {
                     ? 'Grand Piano'
                     : piano.samplerState === 'loading'
                       ? 'Loading Piano…'
-                      : 'Synth Ready'
-                  : 'Audio Ready'
+                      : 'Grand (Synth)'
+                  : piano.timbre === 'warm-piano'
+                    ? 'Warm Synth'
+                    : 'Electric Piano'
                 : 'Enable Audio'}
             </button>
 
@@ -615,10 +658,7 @@ export function App() {
                   onNextDrill={() => handleNextDrill(false)}
                   onSkipDrill={() => handleNextDrill(true)}
                   onExitToSetup={() => setViewingDrill(false)}
-                  onOpenTheoryGuide={() => {
-                    setTheoryReturnTarget('drills');
-                    setActiveTab('theory');
-                  }}
+                  onOpenTheoryGuide={(subTopic) => handleOpenTheoryForTopic('drills', subTopic)}
                 />
               </div>
             )}
@@ -634,10 +674,7 @@ export function App() {
                   piano={piano}
                   onPauseToDashboard={handlePauseToDashboard}
                   onFinishToDashboard={handleFinishToDashboard}
-                  onOpenTheoryGuide={() => {
-                    setTheoryReturnTarget('study');
-                    setActiveTab('theory');
-                  }}
+                  onOpenTheoryGuide={(subTopic) => handleOpenTheoryForTopic('study', subTopic)}
                 />
               </div>
             )}
@@ -667,6 +704,7 @@ export function App() {
               <div className={activeTab === 'theory' ? 'block' : 'hidden'}>
                 <TheoryGuide
                   isActive={activeTab === 'theory'}
+                  jumpTarget={theoryJumpTarget}
                   hasActiveSession={
                     theoryReturnTarget === 'drills'
                       ? Boolean(currentDrill)

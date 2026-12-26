@@ -52,7 +52,7 @@ export interface DrillRunnerProps {
   onNextDrill: () => void;
   onSkipDrill: () => void;
   onExitToSetup: () => void;
-  onOpenTheoryGuide: () => void;
+  onOpenTheoryGuide: (subTopic?: string) => void;
 }
 
 const MODE_THEME: Record<
@@ -531,6 +531,12 @@ export function DrillRunner({
   const modeTheme = MODE_THEME[card.inputMode];
   const isAudioOnlyHidden = Boolean(card.promptData.hideNotation && status === 'answering');
   const isSymbolOnlyPrompt = Boolean(card.promptData.chordPrompt && status === 'answering');
+  const hasAudioContent = Boolean(
+    (card.promptData.events && card.promptData.events.some((ev) => ev.notes.length > 0)) ||
+      (card.promptData.revealedEvents && card.promptData.revealedEvents.length > 0) ||
+      (card.expectedAnswer.midiNotes && card.expectedAnswer.midiNotes.length > 0) ||
+      (card.expectedAnswer.midiSequence && card.expectedAnswer.midiSequence.length > 0)
+  );
   const rangeStartName = Midi.midiToNoteName(piano.baseMidi, { sharps: true });
   const rangeEndName = Midi.midiToNoteName(Math.min(127, piano.baseMidi + 28), { sharps: true });
   const sessionAccuracy =
@@ -706,7 +712,7 @@ export function DrillRunner({
 
           <button
             type="button"
-            onClick={onOpenTheoryGuide}
+            onClick={() => onOpenTheoryGuide(drill.topicId)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-indigo-500/40 hover:text-indigo-200"
           >
             <BookMarked className="h-3.5 w-3.5 text-indigo-400" />
@@ -729,17 +735,19 @@ export function DrillRunner({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePlayAudio}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
-            >
-              <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
-              {card.promptData.hideNotation ? 'Replay Audio' : 'Hear Target'}
-              <kbd className="ml-0.5 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
-                Space
-              </kbd>
-            </button>
+            {hasAudioContent && (
+              <button
+                type="button"
+                onClick={handlePlayAudio}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-indigo-500/50 hover:bg-zinc-800"
+              >
+                <Volume2 className="h-3.5 w-3.5 text-indigo-400" />
+                {card.promptData.hideNotation ? 'Replay Audio' : 'Hear Target'}
+                <kbd className="ml-0.5 rounded bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
+                  Space
+                </kbd>
+              </button>
+            )}
 
             {status === 'answering' && (
               <>
@@ -1026,6 +1034,17 @@ export function DrillRunner({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {status === 'revealed' && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTheoryGuide(drill.topicId)}
+                  title="Jump directly to the matching lesson in Theory Guide"
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20"
+                >
+                  <BookMarked className="h-3.5 w-3.5" />
+                  Read Theory
+                </button>
+              )}
               {isAutoAdvancing && (
                 <button
                   type="button"

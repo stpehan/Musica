@@ -9,9 +9,13 @@ import {
   KeyRound,
   Layers,
   Music,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 import { pianoAudio } from '../engine/audio';
+import { ExpressionDynamicsLesson, RoadmapsCadencesLesson } from './theory/ExpressionChapter';
 import { AccidentalsLesson, BasicsLesson, StaffClefsLesson } from './theory/FoundationsChapter';
+import { GlossaryView } from './theory/GlossaryView';
 import { ProgressionsInversionsLesson, TriadsRomanLesson } from './theory/HarmonyChapter';
 import { NoteValuesLesson, RhythmModifiersLesson } from './theory/RhythmChapter';
 import {
@@ -21,15 +25,7 @@ import {
   MajorMinorScalesLesson,
 } from './theory/ScalesKeysChapter';
 
-export interface TheoryGuideProps {
-  /** False when hidden behind Study / Dashboard / Sandbox so position & lesson persist cleanly */
-  isActive?: boolean;
-  hasActiveSession?: boolean;
-  returnLabel?: string;
-  onReturnToSession?: () => void;
-}
-
-type LessonId =
+export type TheoryLessonId =
   | 'basics'
   | 'staff'
   | 'accidentals'
@@ -40,7 +36,65 @@ type LessonId =
   | 'scales'
   | 'key-signatures'
   | 'triads-roman'
-  | 'progressions-advanced';
+  | 'progressions-advanced'
+  | 'expression-dynamics'
+  | 'roadmaps-cadences'
+  | 'glossary';
+
+export function getTheoryLessonForTopic(subTopic: string): TheoryLessonId {
+  switch (subTopic) {
+    case 'treble-naturals':
+    case 'treble-notes':
+    case 'bass-naturals':
+    case 'bass-notes':
+    case 'melody-reading':
+    case 'term-notation':
+      return 'staff';
+    case 'accidentals':
+      return 'accidentals';
+    case 'basic-durations':
+      return 'note-values';
+    case 'dotted-and-ties':
+      return 'rhythm-modifiers';
+    case 'visual-intervals':
+      return 'intervals-theory';
+    case 'ear-intervals':
+    case 'ear-training':
+      return 'intervals-ear';
+    case 'key-signatures':
+      return 'key-signatures';
+    case 'root-triads':
+    case 'expanded-triads':
+    case 'triads':
+      return 'triads-roman';
+    case 'common-progressions':
+    case 'progressions':
+    case 'chord-inversions':
+    case 'seventh-chords':
+      return 'progressions-advanced';
+    case 'term-dynamics':
+    case 'term-tempo':
+    case 'term-articulation':
+      return 'expression-dynamics';
+    case 'term-form':
+    case 'term-harmony':
+      return 'roadmaps-cadences';
+    default:
+      return 'glossary';
+  }
+}
+
+export interface TheoryGuideProps {
+  /** False when hidden behind Study / Dashboard / Sandbox so position & lesson persist cleanly */
+  isActive?: boolean;
+  hasActiveSession?: boolean;
+  returnLabel?: string;
+  /** Optional external jump target (e.g. from "Read in Theory Guide" on a missed card) */
+  jumpTarget?: { lessonId: TheoryLessonId; nonce: number } | null;
+  onReturnToSession?: () => void;
+}
+
+type LessonId = TheoryLessonId;
 
 interface LessonEntry {
   id: LessonId;
@@ -100,6 +154,23 @@ const CHAPTERS: readonly ChapterGroup[] = [
       { id: 'progressions-advanced', step: 11, label: 'Progressions, Inversions & 7ths' },
     ],
   },
+  {
+    id: 'expression',
+    title: 'Expression & Roadmaps',
+    accent: 'text-fuchsia-400',
+    icon: Sparkles,
+    lessons: [
+      { id: 'expression-dynamics', step: 12, label: 'Dynamics, Tempo & Articulation' },
+      { id: 'roadmaps-cadences', step: 13, label: 'Roadmaps, Cadences & Key Motion' },
+    ],
+  },
+  {
+    id: 'reference',
+    title: 'Reference',
+    accent: 'text-indigo-400',
+    icon: Search,
+    lessons: [{ id: 'glossary', step: 14, label: 'Musical Glossary (A–Z)' }],
+  },
 ] as const;
 
 const FLAT_LESSONS: readonly LessonEntry[] = CHAPTERS.flatMap((c) => c.lessons);
@@ -128,6 +199,12 @@ function renderLessonContent(lessonId: LessonId) {
       return <TriadsRomanLesson />;
     case 'progressions-advanced':
       return <ProgressionsInversionsLesson />;
+    case 'expression-dynamics':
+      return <ExpressionDynamicsLesson />;
+    case 'roadmaps-cadences':
+      return <RoadmapsCadencesLesson />;
+    case 'glossary':
+      return <GlossaryView />;
   }
 }
 
@@ -135,11 +212,21 @@ export function TheoryGuide({
   isActive = true,
   hasActiveSession,
   returnLabel = 'Resume Study Session',
+  jumpTarget = null,
   onReturnToSession,
 }: TheoryGuideProps) {
   const [lesson, setLesson] = useState<LessonId>('basics');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const savedScrollYRef = useRef(0);
+
+  // Jump directly to a specific lesson when triggered from a missed flashcard or drill
+  useEffect(() => {
+    if (!jumpTarget) return;
+    setLesson(jumpTarget.lessonId);
+    setMobileMenuOpen(false);
+    savedScrollYRef.current = 0;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [jumpTarget]);
 
   const handleSelectLesson = (nextLessonId: LessonId) => {
     setLesson(nextLessonId);
@@ -265,21 +352,21 @@ export function TheoryGuide({
         </div>
 
         {mobileMenuOpen && (
-          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/80 p-4 shadow-xl">
+          <div className="sidebar-scroll max-h-[70vh] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800/90 bg-zinc-900/80 p-4 shadow-xl">
             {renderChapterMenu()}
           </div>
         )}
       </div>
 
-      {/* Desktop Sticky Left Chapter Menu */}
-      <aside className="hidden lg:sticky lg:top-5 lg:flex lg:w-56 lg:shrink-0 lg:flex-col lg:gap-4 lg:self-start lg:rounded-2xl lg:border lg:border-zinc-800/90 lg:bg-zinc-900/55 lg:p-3.5">
-        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+      {/* Desktop Sticky Left Chapter Menu (independent scroll inside viewport) */}
+      <aside className="hidden lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100vh-5rem)] lg:w-60 lg:shrink-0 lg:flex-col lg:gap-3 lg:self-start lg:overflow-hidden lg:rounded-2xl lg:border lg:border-zinc-800/90 lg:bg-zinc-900/55 lg:p-3.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 pb-2.5">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-indigo-400" />
             <div>
               <div className="text-xs font-bold text-zinc-100">Theory Guide</div>
               <div className="text-[10px] text-zinc-500">
-                {CHAPTERS.length} Chapters · {FLAT_LESSONS.length} Lessons
+                {CHAPTERS.length} Sections · {FLAT_LESSONS.length} Items
               </div>
             </div>
           </div>
@@ -289,14 +376,16 @@ export function TheoryGuide({
           <button
             type="button"
             onClick={onReturnToSession}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {returnLabel}
           </button>
         )}
 
-        {renderChapterMenu()}
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+          {renderChapterMenu()}
+        </div>
       </aside>
 
       {/* Main Lesson Content Column */}

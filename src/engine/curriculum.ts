@@ -242,25 +242,6 @@ export const SUBTOPIC_CATALOG: readonly SubTopicInfo[] = [
 
 export const TOPIC_PRESETS: readonly TopicPreset[] = [
   {
-    id: 'terminology-core',
-    label: 'Terminology · Core',
-    description: 'Essential notation symbols, dynamics & tempo terms',
-    subTopicIds: ['term-notation', 'term-dynamics', 'term-tempo'],
-  },
-  {
-    id: 'terminology-all',
-    label: 'All Terminology',
-    description: 'All 6 terminology & sheet-music symbol decks (77 cards)',
-    subTopicIds: [
-      'term-notation',
-      'term-dynamics',
-      'term-tempo',
-      'term-articulation',
-      'term-form',
-      'term-harmony',
-    ],
-  },
-  {
     id: 'beginner-1',
     label: 'Beginner 1 · Starter',
     description: 'Treble clef, basic rhythm & intervals',
@@ -301,12 +282,6 @@ export const TOPIC_PRESETS: readonly TopicPreset[] = [
       'seventh-chords',
       'common-progressions',
     ],
-  },
-  {
-    id: 'all-topics',
-    label: 'All Topics',
-    description: 'Enable every available topic',
-    subTopicIds: SUBTOPIC_CATALOG.map((s) => s.id),
   },
 ] as const;
 

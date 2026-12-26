@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -56,6 +57,7 @@ export interface StudyCardProps {
   isActive: boolean;
   piano: PianoInputHandle;
   onRate: (rating: SrsRating, meta: CardReviewMeta) => void;
+  onOpenTheoryLesson?: (subTopic: string) => void;
 }
 
 const MODULE_BADGE: Record<CardDefinition['module'], { label: string; classes: string }> = {
@@ -174,6 +176,7 @@ export function StudyCard({
   isActive,
   piano,
   onRate,
+  onOpenTheoryLesson,
 }: StudyCardProps) {
   const switchedIntoPiano =
     card.inputMode === 'midi_or_qwerty' &&
@@ -1096,6 +1099,17 @@ export function StudyCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {onOpenTheoryLesson && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTheoryLesson(card.subTopic)}
+                  title="Jump directly to the matching lesson in Theory Guide"
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-200 transition hover:bg-indigo-500/20"
+                >
+                  <BookOpen className="h-3 w-3" />
+                  Theory
+                </button>
+              )}
               {isAutoAdvancing && (
                 <button
                   type="button"

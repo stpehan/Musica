@@ -135,7 +135,7 @@ Planned around bridging isolated flashcard recall into **real sight-reading, mus
 * **Visual Interval Reading (`visual-intervals`, 12 cards):**
   * Recognizing written 2nds, 3rds, 4ths, 5ths, 6ths, and Octaves on Treble & Bass staves by visual shape/distance.
 
-### Milestone 7 — Theory Guide Polish, Expression & Terminology Reference *(Planned Next)*
+### Milestone 7 — Theory Guide Polish, Expression & Terminology Reference *(Completed)*
 * **New Chapter 5 inside the Theory Guide (keeps nav clean at 5 tabs rather than adding a separate Glossary tab):**
   * **Lesson 12 — Dynamics, Tempo & Articulation:** Interactive visual + playable audio demos for `pp`–`ff`, `crescendo`/`diminuendo`, `sfz`/`fp`, tempo spectrum (`Largo` → `Presto`, `accel.`, `rit.`, `rubato`), and touch (`legato`, `staccato`, `tenuto`, `accent`, `marcato`, `arpeggio`, `trill`, `glissando`).
   * **Lesson 13 — Sheet-Music Roadmaps, Form & Cadences:** Visual walkthrough of `D.C. al Fine`, `D.S. al Coda`, repeat signs, 1st/2nd endings (Volta brackets), `Tacet`, plus clickable audio comparisons for **Authentic (`V → I`)**, **Plagal (`IV → I`)**, **Half (`→ V`)**, and **Deceptive (`V → vi`)** cadences, Modulation vs. Transposition, and Consonance vs. Dissonance.

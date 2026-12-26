@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Check,
   Flame,
@@ -50,6 +50,8 @@ export function DrillsPage({
   onResumeDrills,
   onResetDrillStats,
 }: DrillsPageProps) {
+  const [confirmReset, setConfirmReset] = useState(false);
+
   const enabledSet = useMemo(
     () => new Set(settings.drillEnabledTopics),
     [settings.drillEnabledTopics]
@@ -277,12 +279,24 @@ export function DrillsPage({
             {totals.answered > 0 && (
               <button
                 type="button"
-                onClick={() => void onResetDrillStats()}
+                onClick={() => {
+                  if (!confirmReset) {
+                    setConfirmReset(true);
+                    return;
+                  }
+                  setConfirmReset(false);
+                  void onResetDrillStats();
+                }}
+                onBlur={() => setConfirmReset(false)}
                 title="Reset local drill statistics"
-                className="inline-flex items-center gap-1 text-[11px] text-zinc-500 transition hover:text-rose-300"
+                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition ${
+                  confirmReset
+                    ? 'border border-rose-500/60 bg-rose-500/20 text-rose-200'
+                    : 'text-zinc-500 hover:text-rose-300'
+                }`}
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset
+                {confirmReset ? 'Click to Confirm' : 'Reset'}
               </button>
             )}
           </div>
